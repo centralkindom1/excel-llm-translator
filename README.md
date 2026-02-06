@@ -1,46 +1,46 @@
 # Excel Qwen 翻译插件
 
-这是一个为 Microsoft Excel 2007 开发的翻译插件，基于阿里通义千问 (Qwen Plus) 大模型，支持中英双向自动翻译。
+这是一个专为 Microsoft Excel 2007 设计的翻译插件，利用通义千问 (Qwen Plus) 大模型实现中英双向翻译。
+
+## 🌟 功能亮点
+
+- **自动识别语种**：无需手动切换，智能识别中英文并互译。
+- **批量翻译**：支持右键菜单一键翻译选中的多个单元格。
+- **工作表公式**：支持 `=QWEN_TRANSLATE(A1)` 函数，实时自动更新。
+- **深度兼容**：专为 Office 2007 优化（VBA 6.0），也向下/向上兼容。
+- **安全可靠**：使用 WinHTTP 和 ADODB.Stream 处理 UTF-8，无乱码。
+
+## ⚙️ 配置说明
+
+插件已预设以下配置（位于 `QwenTranslator.bas`）：
+- **模型**：Qwen Plus
+- **API 接口**：DashScope OpenAI 兼容模式
+- **API Key**：已根据您的要求预设
+
+## 🚀 快速安装
+
+1. 下载项目中的 `QwenTranslator.bas` 和 `JsonConverter.bas`。
+2. 打开 Excel 2007，按 `Alt + F11` 进入 VBA 编辑器。
+3. **右键点击** 您的项目，选择 **导入文件** 并导入上述两个文件。
+4. 在菜单栏点击 **工具 -> 引用**，勾选：
+   - `Microsoft Scripting Runtime`
+   - `Microsoft WinHTTP Services, version 5.1`
+5. 保存工作簿。建议另存为 **Excel 加载宏 (.xlam)** 以便在所有文档中使用。
+
+详细安装步骤请参阅：[INSTALL_GUIDE_ZH.md](INSTALL_GUIDE_ZH.md)
+
+## 📖 使用手册
+
+### 1. 右键批量翻译
+选中需要翻译的区域 -> 点击鼠标**右键** -> 选择 **Qwen 翻译**。
+
+### 2. 使用翻译公式
+在任意单元格输入：`=QWEN_TRANSLATE("Hello world")` 或 `=QWEN_TRANSLATE(A1)`。
 
 ## ⚠️ 安全警告
 
-本项目代码中包含您的 **API Key**。
-**如果您打算将此项目推送到公共 GitHub 仓库，请务必删除代码中的 API Key 或将其设为私有仓库！** 否则他人可能会消耗您的 API 额度。
+本项目包含您的 API Key。请勿将此代码公开分享或上传到公共仓库，以免造成额度损失。建议在使用前将 API Key 替换为环境变量或加密保存（如需）。
 
-## 功能特点
+## 📄 许可证
 
-- **双向翻译**：自动识别语种，实现中译英、英译中。
-- **批量处理**：支持选中多个单元格一键翻译。
-- **右键集成**：集成到 Excel 右键菜单，使用方便。
-- **兼容性强**：专为 Office 2007 优化，同时也兼容更高版本的 Excel。
-- **易于部署**：纯 VBA 编写，导入即可使用。
-
-## 核心配置
-
-本项目默认已配置以下参数：
-- **模型**：Qwen Plus
-- **接口地址**：`https://dashscope.aliyuncs.com/compatible-mode/v1`
-- **API Key**: 已在代码中预设
-
-## 快速使用
-
-1. 在 Excel 中选中需要翻译的单元格。
-2. 点击鼠标**右键**。
-3. 选择 **"Qwen 翻译"**。
-4. 等待翻译完成后，结果将直接填入单元格。
-
-## 详细安装指南
-
-请参考 [INSTALL_GUIDE_ZH.md](INSTALL_GUIDE_ZH.md) 获取详细的安装步骤。
-
-## 常见问题
-
-1. **为什么右键没有出现翻译菜单？**
-   - 请确保已启用宏，并且已正确运行过 `Auto_Open` 过程（或导入后重新打开 Excel）。
-2. **翻译报错：API 请求失败**
-   - 检查网络是否畅通。
-   - 检查 API Key 是否有效。
-
-## 许可证
-
-MIT License
+本项目采用 [MIT License](LICENSE)。

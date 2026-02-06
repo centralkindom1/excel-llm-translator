@@ -23,11 +23,69 @@ Public Function ParseJson(ByVal json_String As String) As Object
             Set ParseJson = json_ParseObject
         Case "["
             ' In this specific plugin, we expect an object from Qwen
-            ' But we'll handle arrays just in case
             Err.Raise 10001, "JsonConverter", "Expected JSON object at start"
         Case Else
             Err.Raise 10001, "JsonConverter", "Invalid JSON"
     End Select
+End Function
+
+Public Function ConvertToJson(ByVal Value As Variant) As String
+    Select Case VarType(Value)
+        Case vbString
+            ConvertToJson = """" & json_Escape(CStr(Value)) & """"
+        Case vbBoolean
+            ConvertToJson = IIf(Value, "true", "false")
+        Case vbEmpty, vbNull
+            ConvertToJson = "null"
+        Case vbObject
+            If TypeName(Value) = "Dictionary" Then
+                ConvertToJson = json_DictionaryToJson(Value)
+            ElseIf TypeName(Value) = "Collection" Then
+                ConvertToJson = json_CollectionToJson(Value)
+            Else
+                ConvertToJson = """[Object]"""
+            End If
+        Case Else
+            If IsNumeric(Value) Then
+                ConvertToJson = Replace(Str(Value), " ", "")
+            Else
+                ConvertToJson = """" & json_Escape(CStr(Value)) & """"
+            End If
+    End Select
+End Function
+
+Private Function json_DictionaryToJson(ByVal Dict As Object) As String
+    Dim res As String
+    Dim Key As Variant
+    res = "{"
+    For Each Key In Dict.Keys
+        If Len(res) > 1 Then res = res & ","
+        res = res & """" & json_Escape(CStr(Key)) & """:" & ConvertToJson(Dict.Item(Key))
+    Next Key
+    res = res & "}"
+    json_DictionaryToJson = res
+End Function
+
+Private Function json_CollectionToJson(ByVal Coll As Collection) As String
+    Dim res As String
+    Dim Item As Variant
+    res = "["
+    For Each Item In Coll
+        If Len(res) > 1 Then res = res & ","
+        res = res & ConvertToJson(Item)
+    Next Item
+    res = res & "]"
+    json_CollectionToJson = res
+End Function
+
+Private Function json_Escape(ByVal str As String) As String
+    Dim res As String
+    res = Replace(str, "\", "\\")
+    res = Replace(res, """", "\""")
+    res = Replace(res, vbCr, "\r")
+    res = Replace(res, vbLf, "\n")
+    res = Replace(res, vbTab, "\t")
+    json_Escape = res
 End Function
 
 Private Function json_ParseObject() As Object
@@ -154,8 +212,8 @@ Private Function json_ParseString() As String
             Select Case Mid(json_Buffer, json_Index, 1)
                 Case """", "\", "/"
                     res = res & Mid(json_Buffer, json_Index, 1)
-                Case "b": res = res & vbBack
-                Case "f": res = res & vbFormFeed
+                Case "b": res = res & Chr(8)
+                Case "f": res = res & Chr(12)
                 Case "n": res = res & vbLf
                 Case "r": res = res & vbCr
                 Case "t": res = res & vbTab

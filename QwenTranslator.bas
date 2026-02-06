@@ -40,7 +40,27 @@ Public Sub RemoveFromContextMenu()
     On Error GoTo 0
 End Sub
 
-' Main entry point for selection translation
+' User Defined Function (UDF) for use in cell formulas
+' Usage: =QWEN_TRANSLATE(A1)
+Public Function QWEN_TRANSLATE(ByVal source As Variant) As String
+    If IsError(source) Then
+        QWEN_TRANSLATE = "[Error]"
+        Exit Function
+    End If
+
+    Dim text As String
+    text = Trim(CStr(source))
+
+    If text = "" Then
+        QWEN_TRANSLATE = ""
+        Exit Function
+    End If
+
+    ' Call API in silent mode to avoid MsgBox in formulas
+    QWEN_TRANSLATE = CallQwenAPI(text, True)
+End Function
+
+' Main entry point for selection translation (Right-click menu)
 Public Sub TranslateSelection()
     Dim cell As Range
     Dim selectedRange As Range
@@ -55,7 +75,7 @@ Public Sub TranslateSelection()
     total = selectedRange.Cells.Count
 
     If total > 50 Then
-        If MsgBox("您选择了 " & total & " 个单元格，翻译可能需要较长时间，是否继续？", vbYesNo + vbQuestion) = vbNo Then
+        If MsgBox("您选择了 " & total & " 个单元格，批量翻译可能需要较长时间，是否继续？", vbYesNo + vbQuestion) = vbNo Then
             Exit Sub
         End If
     End If
@@ -70,7 +90,8 @@ Public Sub TranslateSelection()
             Application.StatusBar = "正在调用 Qwen 翻译中 (" & count & " / " & total & ")..."
 
             sourceText = cell.Value
-            translatedText = CallQwenAPI(sourceText)
+            ' In selection mode, we allow MsgBox for errors if something goes wrong
+            translatedText = CallQwenAPI(sourceText, False)
 
             If translatedText <> "" Then
                 cell.Value = translatedText
@@ -86,26 +107,43 @@ Public Sub TranslateSelection()
 End Sub
 
 ' API Call Logic
-Private Function CallQwenAPI(ByVal text As String) As String
+Private Function CallQwenAPI(ByVal text As String, Optional ByVal SilentMode As Boolean = False) As String
     On Error GoTo ErrorHandler
 
     Dim http As Object
     Dim payload As String
     Dim response As String
     Dim json As Object
+    Dim sysPrompt As String
 
     ' Check if API KEY is set
     If API_KEY = "" Or API_KEY = "YOUR_API_KEY_HERE" Then
-        MsgBox "请在代码中设置您的 API_KEY", vbCritical
+        If Not SilentMode Then MsgBox "请在代码中设置您的 API_KEY", vbCritical
+        CallQwenAPI = "[Config Error]"
         Exit Function
     End If
 
-    ' Prepare JSON payload manually to ensure correct structure
-    ' The system prompt handles bidirectional translation logic
-    payload = "{""model"": """ & MODEL_NAME & """, ""messages"": [" & _
-              "{""role"": ""system"", ""content"": ""You are a professional translator. Translate the following text. If it is Chinese, translate it to English. If it is English, translate it to Chinese. Only output the translated text without any explanation, prefixes, or quotes. ""}," & _
-              "{""role"": ""user"", ""content"": " & JsonEscape(text) & "}" & _
-              "]}"
+    ' System prompt for bidirectional translation
+    sysPrompt = "You are a professional translator. If the input is Chinese, translate it to English. If it is English, translate it to Chinese. Only output the translated text. Do not provide any explanation, prefixes, or formatting."
+
+    ' Prepare JSON payload using JsonConverter for safety
+    Dim root As Object: Set root = CreateObject("Scripting.Dictionary")
+    Dim messages As Object: Set messages = New Collection
+    Dim sysMsg As Object: Set sysMsg = CreateObject("Scripting.Dictionary")
+    Dim userMsg As Object: Set userMsg = CreateObject("Scripting.Dictionary")
+
+    sysMsg.Add "role", "system"
+    sysMsg.Add "content", sysPrompt
+    userMsg.Add "role", "user"
+    userMsg.Add "content", text
+
+    messages.Add sysMsg
+    messages.Add userMsg
+
+    root.Add "model", MODEL_NAME
+    root.Add "messages", messages
+
+    payload = JsonConverter.ConvertToJson(root)
 
     Set http = CreateObject("WinHttp.WinHttpRequest.5.1")
 
@@ -123,32 +161,36 @@ Private Function CallQwenAPI(ByVal text As String) As String
 
         ' Qwen API structure: json("choices")(1)("message")("content")
         If json.Exists("choices") Then
-            CallQwenAPI = json("choices")(1)("message")("content")
+            If json("choices").Count > 0 Then
+                CallQwenAPI = json("choices")(1)("message")("content")
+            Else
+                If Not SilentMode Then MsgBox "API 返回的 choices 为空", vbCritical
+                CallQwenAPI = "[API Error: Empty Choices]"
+            End If
+        ElseIf json.Exists("error") Then
+            If Not SilentMode Then MsgBox "API 返回错误: " & json("error")("message"), vbCritical
+            CallQwenAPI = "[API Error: " & json("error")("message") & "]"
         Else
-            MsgBox "API 返回格式异常", vbCritical
-            CallQwenAPI = ""
+            If Not SilentMode Then MsgBox "API 返回格式异常: " & response, vbCritical
+            CallQwenAPI = "[API Format Error]"
         End If
     Else
-        MsgBox "API 请求失败 (Status: " & http.Status & ")" & vbCrLf & UTF8BytesToString(http.ResponseBody), vbCritical
-        CallQwenAPI = ""
+        Dim errorMsg As String
+        On Error Resume Next
+        errorMsg = UTF8BytesToString(http.ResponseBody)
+        On Error GoTo ErrorHandler
+
+        If errorMsg = "" Then errorMsg = "未知网络错误"
+
+        If Not SilentMode Then MsgBox "API 请求失败 (Status: " & http.Status & ")" & vbCrLf & errorMsg, vbCritical
+        CallQwenAPI = "[HTTP Error " & http.Status & "]"
     End If
 
     Exit Function
 
 ErrorHandler:
-    MsgBox "翻译过程中发生错误: " & Err.Description, vbCritical
-    CallQwenAPI = ""
-End Function
-
-' Helper: Escape string for JSON
-Private Function JsonEscape(ByVal str As String) As String
-    Dim res As String
-    res = Replace(str, "\", "\\")
-    res = Replace(res, """", "\""")
-    res = Replace(res, vbCr, "\r")
-    res = Replace(res, vbLf, "\n")
-    res = Replace(res, vbTab, "\t")
-    JsonEscape = """" & res & """"
+    If Not SilentMode Then MsgBox "翻译过程中发生错误: " & Err.Description, vbCritical
+    CallQwenAPI = "[Error: " & Err.Description & "]"
 End Function
 
 ' Helper: Convert String to UTF-8 Byte Array

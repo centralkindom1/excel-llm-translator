@@ -1,0 +1,13 @@
+# Excel temporary files
+~$*.xlsx
+~$*.xlsm
+~$*.xls
+~$*.xlam
+*.tmp
+
+# VBA source exports
+*.frx
+*.log
+
+# Git
+.DS_Store

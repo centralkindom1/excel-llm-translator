@@ -12,6 +12,33 @@ Private Const API_KEY As String = "sk-61df8f385a7c44239dc5b5410f929cca"
 Private Const BASE_URL As String = "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions"
 Private Const MODEL_NAME As String = "qwen-plus"
 
+' User Defined Function (UDF) for formula usage: =QWEN_TRANSLATE(A1)
+Public Function QWEN_TRANSLATE(ByVal text As Variant) As Variant
+    If IsError(text) Then
+        QWEN_TRANSLATE = text
+        Exit Function
+    End If
+
+    Dim strText As String
+    strText = Trim(CStr(text))
+
+    If strText = "" Then
+        QWEN_TRANSLATE = ""
+        Exit Function
+    End If
+
+    ' Call API in SilentMode to avoid popups in every cell
+    Dim result As String
+    result = CallQwenAPI(strText, True)
+
+    If result = "" Then
+        ' Return #VALUE! error to the cell if translation fails
+        QWEN_TRANSLATE = CVErr(xlErrValue)
+    Else
+        QWEN_TRANSLATE = result
+    End If
+End Function
+
 ' Add to right-click menu
 Public Sub AddToContextMenu()
     Dim ContextMenu As CommandBar
@@ -40,7 +67,7 @@ Public Sub RemoveFromContextMenu()
     On Error GoTo 0
 End Sub
 
-' Main entry point for selection translation
+' Main entry point for selection translation (replaces cell content)
 Public Sub TranslateSelection()
     Dim cell As Range
     Dim selectedRange As Range
@@ -55,7 +82,7 @@ Public Sub TranslateSelection()
     total = selectedRange.Cells.Count
 
     If total > 50 Then
-        If MsgBox("您选择了 " & total & " 个单元格，翻译可能需要较长时间，是否继续？", vbYesNo + vbQuestion) = vbNo Then
+        If MsgBox("您选择了 " & total & " 个单元格，批量翻译可能需要较长时间，是否继续？", vbYesNo + vbQuestion) = vbNo Then
             Exit Sub
         End If
     End If
@@ -64,13 +91,13 @@ Public Sub TranslateSelection()
     count = 0
 
     For Each cell In selectedRange
-        ' Only translate cells with text and not numeric
-        If Not IsEmpty(cell.Value) And IsNumeric(cell.Value) = False Then
+        ' Only translate cells with text and not numeric/error
+        If Not IsEmpty(cell.Value) And Not IsError(cell.Value) And IsNumeric(cell.Value) = False Then
             count = count + 1
             Application.StatusBar = "正在调用 Qwen 翻译中 (" & count & " / " & total & ")..."
 
-            sourceText = cell.Value
-            translatedText = CallQwenAPI(sourceText)
+            sourceText = CStr(cell.Value)
+            translatedText = CallQwenAPI(sourceText, False)
 
             If translatedText <> "" Then
                 cell.Value = translatedText
@@ -86,7 +113,8 @@ Public Sub TranslateSelection()
 End Sub
 
 ' API Call Logic
-Private Function CallQwenAPI(ByVal text As String) As String
+' SilentMode: If True, errors are returned as empty strings instead of showing MsgBox
+Private Function CallQwenAPI(ByVal text As String, Optional ByVal SilentMode As Boolean = False) As String
     On Error GoTo ErrorHandler
 
     Dim http As Object
@@ -96,14 +124,14 @@ Private Function CallQwenAPI(ByVal text As String) As String
 
     ' Check if API KEY is set
     If API_KEY = "" Or API_KEY = "YOUR_API_KEY_HERE" Then
-        MsgBox "请在代码中设置您的 API_KEY", vbCritical
+        If Not SilentMode Then MsgBox "请在代码中设置您的 API_KEY", vbCritical
         Exit Function
     End If
 
-    ' Prepare JSON payload manually to ensure correct structure
-    ' The system prompt handles bidirectional translation logic
+    ' Prepare JSON payload
+    ' System prompt is optimized for bidirectional translation
     payload = "{""model"": """ & MODEL_NAME & """, ""messages"": [" & _
-              "{""role"": ""system"", ""content"": ""You are a professional translator. Translate the following text. If it is Chinese, translate it to English. If it is English, translate it to Chinese. Only output the translated text without any explanation, prefixes, or quotes. ""}," & _
+              "{""role"": ""system"", ""content"": ""You are a professional translator. Translate the user's text: if it is Chinese, translate to English; if it is English, translate to Chinese. Keep the original formatting and only return the translation itself. No explanations, no additional text. ""}," & _
               "{""role"": ""user"", ""content"": " & JsonEscape(text) & "}" & _
               "]}"
 
@@ -118,25 +146,27 @@ Private Function CallQwenAPI(ByVal text As String) As String
 
     If http.Status = 200 Then
         response = UTF8BytesToString(http.ResponseBody)
-        ' Parse JSON response using JsonConverter
+        ' Parse JSON response
         Set json = JsonConverter.ParseJson(response)
 
         ' Qwen API structure: json("choices")(1)("message")("content")
         If json.Exists("choices") Then
             CallQwenAPI = json("choices")(1)("message")("content")
         Else
-            MsgBox "API 返回格式异常", vbCritical
+            If Not SilentMode Then MsgBox "API 返回格式异常", vbCritical
             CallQwenAPI = ""
         End If
     Else
-        MsgBox "API 请求失败 (Status: " & http.Status & ")" & vbCrLf & UTF8BytesToString(http.ResponseBody), vbCritical
+        If Not SilentMode Then
+            MsgBox "API 请求失败 (Status: " & http.Status & ")" & vbCrLf & UTF8BytesToString(http.ResponseBody), vbCritical
+        End If
         CallQwenAPI = ""
     End If
 
     Exit Function
 
 ErrorHandler:
-    MsgBox "翻译过程中发生错误: " & Err.Description, vbCritical
+    If Not SilentMode Then MsgBox "翻译过程中发生错误: " & Err.Description, vbCritical
     CallQwenAPI = ""
 End Function
 
@@ -148,10 +178,12 @@ Private Function JsonEscape(ByVal str As String) As String
     res = Replace(res, vbCr, "\r")
     res = Replace(res, vbLf, "\n")
     res = Replace(res, vbTab, "\t")
+    res = Replace(res, Chr(8), "\b")
+    res = Replace(res, Chr(12), "\f")
     JsonEscape = """" & res & """"
 End Function
 
-' Helper: Convert String to UTF-8 Byte Array
+' Helper: Convert String to UTF-8 Byte Array using ADODB.Stream
 Private Function StringToUTF8Bytes(ByVal str As String) As Variant
     Dim stream As Object
     Set stream = CreateObject("ADODB.Stream")
@@ -161,11 +193,14 @@ Private Function StringToUTF8Bytes(ByVal str As String) As Variant
     stream.WriteText str
     stream.Position = 0
     stream.Type = 1 ' adTypeBinary
+    ' Skip BOM (Byte Order Mark) if present (EF BB BF)
+    ' ADODB.Stream writes BOM for UTF-8 by default.
+    stream.Position = 3
     StringToUTF8Bytes = stream.Read
     stream.Close
 End Function
 
-' Helper: Convert UTF-8 Byte Array to String
+' Helper: Convert UTF-8 Byte Array to String using ADODB.Stream
 Private Function UTF8BytesToString(ByVal bytes As Variant) As String
     Dim stream As Object
     Set stream = CreateObject("ADODB.Stream")
@@ -179,7 +214,7 @@ Private Function UTF8BytesToString(ByVal bytes As Variant) As String
     stream.Close
 End Function
 
-' Auto-run procedures
+' Auto-run procedures when the Add-in is loaded
 Sub Auto_Open()
     Call AddToContextMenu
 End Sub

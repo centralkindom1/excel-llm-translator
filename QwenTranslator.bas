@@ -12,6 +12,9 @@ Private Const API_KEY As String = "sk-61df8f385a7c44239dc5b5410f929cca"
 Private Const BASE_URL As String = "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions"
 Private Const MODEL_NAME As String = "qwen-plus"
 
+' Cache for UDF to improve performance
+Private TranslationCache As Object
+
 ' Add to right-click menu
 Public Sub AddToContextMenu()
     Dim ContextMenu As CommandBar
@@ -70,9 +73,9 @@ Public Sub TranslateSelection()
             Application.StatusBar = "正在调用 Qwen 翻译中 (" & count & " / " & total & ")..."
 
             sourceText = cell.Value
-            translatedText = CallQwenAPI(sourceText)
+            translatedText = CallQwenAPI(sourceText, False)
 
-            If translatedText <> "" Then
+            If translatedText <> "" And Left(translatedText, 1) <> "#" Then
                 cell.Value = translatedText
             End If
         End If
@@ -85,18 +88,67 @@ Public Sub TranslateSelection()
     End If
 End Sub
 
+' User Defined Function (UDF) for use in formulas
+' Example: =QWEN_TRANSLATE(A1)
+Public Function QWEN_TRANSLATE(ByVal text As Variant) As String
+    Dim strText As String
+
+    If IsError(text) Then
+        QWEN_TRANSLATE = "#VALUE!"
+        Exit Function
+    End If
+
+    strText = Trim(CStr(text))
+    If strText = "" Then
+        QWEN_TRANSLATE = ""
+        Exit Function
+    End If
+
+    ' Initialize cache if needed
+    If TranslationCache Is Nothing Then
+        Set TranslationCache = CreateObject("Scripting.Dictionary")
+    End If
+
+    ' Check cache
+    If TranslationCache.Exists(strText) Then
+        QWEN_TRANSLATE = TranslationCache(strText)
+        Exit Function
+    End If
+
+    ' Call API
+    Dim result As String
+    result = CallQwenAPI(strText, True)
+
+    ' Cache successful result
+    If Left(result, 1) <> "#" Then
+        TranslationCache(strText) = result
+    End If
+
+    QWEN_TRANSLATE = result
+End Function
+
+' Clear cache if needed
+Public Sub ClearTranslationCache()
+    If Not TranslationCache Is Nothing Then
+        TranslationCache.RemoveAll
+    End If
+End Sub
+
 ' API Call Logic
-Private Function CallQwenAPI(ByVal text As String) As String
+Private Function CallQwenAPI(ByVal text As String, Optional ByVal SilentMode As Boolean = False) As String
     On Error GoTo ErrorHandler
 
     Dim http As Object
     Dim payload As String
     Dim response As String
     Dim json As Object
+    Dim errorMessage As String
 
     ' Check if API KEY is set
     If API_KEY = "" Or API_KEY = "YOUR_API_KEY_HERE" Then
-        MsgBox "请在代码中设置您的 API_KEY", vbCritical
+        errorMessage = "请在代码中设置您的 API_KEY"
+        If Not SilentMode Then MsgBox errorMessage, vbCritical
+        CallQwenAPI = "#CONFIG_ERROR!"
         Exit Function
     End If
 
@@ -125,19 +177,22 @@ Private Function CallQwenAPI(ByVal text As String) As String
         If json.Exists("choices") Then
             CallQwenAPI = json("choices")(1)("message")("content")
         Else
-            MsgBox "API 返回格式异常", vbCritical
-            CallQwenAPI = ""
+            errorMessage = "API 返回格式异常"
+            If Not SilentMode Then MsgBox errorMessage, vbCritical
+            CallQwenAPI = "#FORMAT_ERROR!"
         End If
     Else
-        MsgBox "API 请求失败 (Status: " & http.Status & ")" & vbCrLf & UTF8BytesToString(http.ResponseBody), vbCritical
-        CallQwenAPI = ""
+        errorMessage = "API 请求失败 (Status: " & http.Status & ")" & vbCrLf & UTF8BytesToString(http.ResponseBody)
+        If Not SilentMode Then MsgBox errorMessage, vbCritical
+        CallQwenAPI = "#HTTP_ERROR_" & http.Status & "!"
     End If
 
     Exit Function
 
 ErrorHandler:
-    MsgBox "翻译过程中发生错误: " & Err.Description, vbCritical
-    CallQwenAPI = ""
+    errorMessage = "翻译过程中发生错误: " & Err.Description
+    If Not SilentMode Then MsgBox errorMessage, vbCritical
+    CallQwenAPI = "#ERROR!"
 End Function
 
 ' Helper: Escape string for JSON

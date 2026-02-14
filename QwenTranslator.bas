@@ -12,6 +12,9 @@ Private Const API_KEY As String = "sk-61df8f385a7c44239dc5b5410f929cca"
 Private Const BASE_URL As String = "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions"
 Private Const MODEL_NAME As String = "qwen-plus"
 
+' Cache to store translation results
+Private TranslationCache As Object
+
 ' Add to right-click menu
 Public Sub AddToContextMenu()
     Dim ContextMenu As CommandBar
@@ -86,8 +89,19 @@ Public Sub TranslateSelection()
 End Sub
 
 ' API Call Logic
-Private Function CallQwenAPI(ByVal text As String) As String
+Private Function CallQwenAPI(ByVal text As String, Optional ByVal SilentMode As Boolean = False) As String
     On Error GoTo ErrorHandler
+
+    ' Initialize cache if needed
+    If TranslationCache Is Nothing Then
+        Set TranslationCache = CreateObject("Scripting.Dictionary")
+    End If
+
+    ' Check cache
+    If TranslationCache.Exists(text) Then
+        CallQwenAPI = TranslationCache(text)
+        Exit Function
+    End If
 
     Dim http As Object
     Dim payload As String
@@ -96,12 +110,16 @@ Private Function CallQwenAPI(ByVal text As String) As String
 
     ' Check if API KEY is set
     If API_KEY = "" Or API_KEY = "YOUR_API_KEY_HERE" Then
-        MsgBox "请在代码中设置您的 API_KEY", vbCritical
+        If Not SilentMode Then
+            MsgBox "请在代码中设置您的 API_KEY", vbCritical
+            CallQwenAPI = ""
+        Else
+            CallQwenAPI = "Error: API_KEY not set"
+        End If
         Exit Function
     End If
 
     ' Prepare JSON payload manually to ensure correct structure
-    ' The system prompt handles bidirectional translation logic
     payload = "{""model"": """ & MODEL_NAME & """, ""messages"": [" & _
               "{""role"": ""system"", ""content"": ""You are a professional translator. Translate the following text. If it is Chinese, translate it to English. If it is English, translate it to Chinese. Only output the translated text without any explanation, prefixes, or quotes. ""}," & _
               "{""role"": ""user"", ""content"": " & JsonEscape(text) & "}" & _
@@ -124,20 +142,54 @@ Private Function CallQwenAPI(ByVal text As String) As String
         ' Qwen API structure: json("choices")(1)("message")("content")
         If json.Exists("choices") Then
             CallQwenAPI = json("choices")(1)("message")("content")
+            ' Store in cache
+            TranslationCache(text) = CallQwenAPI
         Else
-            MsgBox "API 返回格式异常", vbCritical
-            CallQwenAPI = ""
+            If Not SilentMode Then
+                MsgBox "API 返回格式异常", vbCritical
+                CallQwenAPI = ""
+            Else
+                CallQwenAPI = "Error: Invalid API response format"
+            End If
         End If
     Else
-        MsgBox "API 请求失败 (Status: " & http.Status & ")" & vbCrLf & UTF8BytesToString(http.ResponseBody), vbCritical
-        CallQwenAPI = ""
+        Dim errorMsg As String
+        errorMsg = "API 请求失败 (Status: " & http.Status & ")"
+        If Not SilentMode Then
+            MsgBox errorMsg & vbCrLf & UTF8BytesToString(http.ResponseBody), vbCritical
+            CallQwenAPI = ""
+        Else
+            CallQwenAPI = "Error: " & errorMsg
+        End If
     End If
 
     Exit Function
 
 ErrorHandler:
-    MsgBox "翻译过程中发生错误: " & Err.Description, vbCritical
-    CallQwenAPI = ""
+    If Not SilentMode Then
+        MsgBox "翻译过程中发生错误: " & Err.Description, vbCritical
+        CallQwenAPI = ""
+    Else
+        CallQwenAPI = "Error: " & Err.Description
+    End If
+End Function
+
+' Clear the translation cache
+Public Sub ClearTranslationCache()
+    If Not TranslationCache Is Nothing Then
+        TranslationCache.RemoveAll
+        Set TranslationCache = Nothing
+    End If
+    MsgBox "翻译缓存已清理。", vbInformation
+End Sub
+
+' User Defined Function for Excel formula
+Public Function QWEN_TRANSLATE(ByVal text As String) As String
+    If Trim(text) = "" Then
+        QWEN_TRANSLATE = ""
+        Exit Function
+    End If
+    QWEN_TRANSLATE = CallQwenAPI(text, True)
 End Function
 
 ' Helper: Escape string for JSON

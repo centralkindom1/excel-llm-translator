@@ -25,8 +25,9 @@
 
 1. 在 VBA 编辑器菜单栏，点击 **工具 -> 引用**。
 2. 在弹出的列表中，找到并勾选以下两项：
-   - **Microsoft Scripting Runtime** (必须，用于 Dictionary 对象)
+   - **Microsoft Scripting Runtime** (推荐，用于 Dictionary 对象。虽然代码支持后期绑定，但启用此项可获得更好的稳定性)
    - **Microsoft WinHTTP Services, version 5.1** (必须，用于网络请求)
+   - **Microsoft Office 12.0 Object Library** (通常默认已引用，用于右键菜单功能)
 3. 点击确定。
 
 ## 第四步：保存为加载宏 (可选但推荐)
@@ -39,9 +40,18 @@
 
 ## 第五步：使用方法
 
-1. 选中要翻译的单元格（支持多选）。
-2. **右键点击** 选中的单元格。
-3. 点击 **Qwen 翻译**。
+### 1. 右键菜单翻译
+- 选中要翻译的单元格（支持多选）。
+- **右键点击** 选中的单元格。
+- 点击 **Qwen 翻译**。
+
+### 2. 公式翻译 (UDF)
+- 在任何单元格输入 `=QWEN_TRANSLATE("Hello")` 或 `=QWEN_TRANSLATE(A1)`。
+- 该方法会自动使用缓存，减少 API 调用。
+
+### 3. 管理缓存
+- 如果您需要清除已翻译的内容缓存以获取最新结果：
+- 按 `Alt + F8`，选择 `ClearTranslationCache` 并运行。
 
 ---
 

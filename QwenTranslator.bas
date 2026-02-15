@@ -12,6 +12,15 @@ Private Const API_KEY As String = "sk-61df8f385a7c44239dc5b5410f929cca"
 Private Const BASE_URL As String = "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions"
 Private Const MODEL_NAME As String = "qwen-plus"
 
+' Cache to store translation results and reduce API calls
+Private TranslationCache As Object
+
+' Clear the translation cache
+Public Sub ClearTranslationCache()
+    Set TranslationCache = Nothing
+    MsgBox "翻译缓存已清空。", vbInformation
+End Sub
+
 ' Add to right-click menu
 Public Sub AddToContextMenu()
     Dim ContextMenu As CommandBar
@@ -39,6 +48,36 @@ Public Sub RemoveFromContextMenu()
     Application.CommandBars("Cell").Controls("Qwen 翻译").Delete
     On Error GoTo 0
 End Sub
+
+' User Defined Function for use in Excel formulas
+' Usage: =QWEN_TRANSLATE(A1)
+Public Function QWEN_TRANSLATE(ByVal text As String) As String
+    If Trim(text) = "" Then
+        QWEN_TRANSLATE = ""
+        Exit Function
+    End If
+
+    ' Initialize cache if necessary
+    If TranslationCache Is Nothing Then
+        Set TranslationCache = CreateObject("Scripting.Dictionary")
+    End If
+
+    ' Check cache
+    If TranslationCache.Exists(text) Then
+        QWEN_TRANSLATE = TranslationCache(text)
+        Exit Function
+    End If
+
+    ' Call API in silent mode
+    Dim result As String
+    result = CallQwenAPI(text, True)
+
+    If result <> "" Then
+        TranslationCache(text) = result
+    End If
+
+    QWEN_TRANSLATE = result
+End Function
 
 ' Main entry point for selection translation
 Public Sub TranslateSelection()
@@ -86,7 +125,7 @@ Public Sub TranslateSelection()
 End Sub
 
 ' API Call Logic
-Private Function CallQwenAPI(ByVal text As String) As String
+Private Function CallQwenAPI(ByVal text As String, Optional ByVal SilentMode As Boolean = False) As String
     On Error GoTo ErrorHandler
 
     Dim http As Object
@@ -96,14 +135,15 @@ Private Function CallQwenAPI(ByVal text As String) As String
 
     ' Check if API KEY is set
     If API_KEY = "" Or API_KEY = "YOUR_API_KEY_HERE" Then
-        MsgBox "请在代码中设置您的 API_KEY", vbCritical
+        If Not SilentMode Then MsgBox "请在代码中设置您的 API_KEY", vbCritical
+        CallQwenAPI = "Error: API_KEY missing"
         Exit Function
     End If
 
     ' Prepare JSON payload manually to ensure correct structure
     ' The system prompt handles bidirectional translation logic
     payload = "{""model"": """ & MODEL_NAME & """, ""messages"": [" & _
-              "{""role"": ""system"", ""content"": ""You are a professional translator. Translate the following text. If it is Chinese, translate it to English. If it is English, translate it to Chinese. Only output the translated text without any explanation, prefixes, or quotes. ""}," & _
+              "{""role"": ""system"", ""content"": ""You are a professional translator. Your task is to translate the provided text between English and Chinese. If the input is English, translate it to Chinese. If the input is Chinese, translate it to English. Return ONLY the translated text. Do not include any explanations, conversational filler, notes, or original text. Just the final translation.""}," & _
               "{""role"": ""user"", ""content"": " & JsonEscape(text) & "}" & _
               "]}"
 
@@ -122,22 +162,35 @@ Private Function CallQwenAPI(ByVal text As String) As String
         Set json = JsonConverter.ParseJson(response)
 
         ' Qwen API structure: json("choices")(1)("message")("content")
-        If json.Exists("choices") Then
-            CallQwenAPI = json("choices")(1)("message")("content")
+        If Not json Is Nothing Then
+            If json.Exists("choices") Then
+                ' Check if choices is a collection and has at least one item
+                If json("choices").Count > 0 Then
+                    CallQwenAPI = json("choices")(1)("message")("content")
+                Else
+                    If Not SilentMode Then MsgBox "API 返回的 choices 为空", vbCritical
+                    CallQwenAPI = "Error: Empty choices"
+                End If
+            Else
+                If Not SilentMode Then MsgBox "API 返回格式异常：找不到 choices 字段", vbCritical
+                CallQwenAPI = "Error: Missing choices"
+            End If
         Else
-            MsgBox "API 返回格式异常", vbCritical
-            CallQwenAPI = ""
+            If Not SilentMode Then MsgBox "无法解析 API 响应", vbCritical
+            CallQwenAPI = "Error: Parse Error"
         End If
     Else
-        MsgBox "API 请求失败 (Status: " & http.Status & ")" & vbCrLf & UTF8BytesToString(http.ResponseBody), vbCritical
-        CallQwenAPI = ""
+        Dim errMsg As String
+        errMsg = "API 请求失败 (Status: " & http.Status & ")"
+        If Not SilentMode Then MsgBox errMsg & vbCrLf & UTF8BytesToString(http.ResponseBody), vbCritical
+        CallQwenAPI = "Error: " & http.Status
     End If
 
     Exit Function
 
 ErrorHandler:
-    MsgBox "翻译过程中发生错误: " & Err.Description, vbCritical
-    CallQwenAPI = ""
+    If Not SilentMode Then MsgBox "翻译过程中发生错误: " & Err.Description, vbCritical
+    CallQwenAPI = "Error: " & Err.Description
 End Function
 
 ' Helper: Escape string for JSON

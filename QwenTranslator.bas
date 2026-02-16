@@ -9,13 +9,16 @@ Option Explicit
 ' Configuration
 ' 注意：请勿公开分享包含真实 API_KEY 的文件，以免造成额度损失。
 Private Const API_KEY As String = "sk-61df8f385a7c44239dc5b5410f929cca"
+
+' Session Cache
+Private TranslationCache As Object
 Private Const BASE_URL As String = "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions"
 Private Const MODEL_NAME As String = "qwen-plus"
 
 ' Add to right-click menu
 Public Sub AddToContextMenu()
-    Dim ContextMenu As CommandBar
-    Dim MyMenu As CommandBarControl
+    Dim ContextMenu As Object ' CommandBar
+    Dim MyMenu As Object ' CommandBarControl
 
     ' Delete if already exists
     On Error Resume Next
@@ -23,7 +26,7 @@ Public Sub AddToContextMenu()
     On Error GoTo 0
 
     Set ContextMenu = Application.CommandBars("Cell")
-    Set MyMenu = ContextMenu.Controls.Add(Type:=msoControlButton, temporary:=True)
+    Set MyMenu = ContextMenu.Controls.Add(Type:=1, temporary:=True)
 
     With MyMenu
         .Caption = "Qwen 翻译"
@@ -40,6 +43,24 @@ Public Sub RemoveFromContextMenu()
     On Error GoTo 0
 End Sub
 
+' User Defined Function (UDF) for use in Excel formulas
+Public Function QWEN_TRANSLATE(ByVal text As Variant) As String
+    If IsEmpty(text) Or IsError(text) Then
+        QWEN_TRANSLATE = ""
+        Exit Function
+    End If
+
+    Dim strText As String
+    strText = Trim(CStr(text))
+
+    If strText = "" Then
+        QWEN_TRANSLATE = ""
+        Exit Function
+    End If
+
+    QWEN_TRANSLATE = CallQwenAPI(strText, True)
+End Function
+
 ' Main entry point for selection translation
 Public Sub TranslateSelection()
     Dim cell As Range
@@ -51,7 +72,9 @@ Public Sub TranslateSelection()
 
     If Not TypeOf Selection Is Range Then Exit Sub
 
-    Set selectedRange = Selection
+    Set selectedRange = Intersect(Selection, ActiveSheet.UsedRange)
+    If selectedRange Is Nothing Then Exit Sub
+
     total = selectedRange.Cells.Count
 
     If total > 50 Then
@@ -86,8 +109,14 @@ Public Sub TranslateSelection()
 End Sub
 
 ' API Call Logic
-Private Function CallQwenAPI(ByVal text As String) As String
+Private Function CallQwenAPI(ByVal text As String, Optional ByVal SilentMode As Boolean = False) As String
     On Error GoTo ErrorHandler
+
+    ' Check Cache
+    If GetCache().Exists(text) Then
+        CallQwenAPI = GetCache().Item(text)
+        Exit Function
+    End If
 
     Dim http As Object
     Dim payload As String
@@ -96,7 +125,8 @@ Private Function CallQwenAPI(ByVal text As String) As String
 
     ' Check if API KEY is set
     If API_KEY = "" Or API_KEY = "YOUR_API_KEY_HERE" Then
-        MsgBox "请在代码中设置您的 API_KEY", vbCritical
+        If Not SilentMode Then MsgBox "请在代码中设置您的 API_KEY", vbCritical
+        CallQwenAPI = "[Error: API Key not set]"
         Exit Function
     End If
 
@@ -124,20 +154,22 @@ Private Function CallQwenAPI(ByVal text As String) As String
         ' Qwen API structure: json("choices")(1)("message")("content")
         If json.Exists("choices") Then
             CallQwenAPI = json("choices")(1)("message")("content")
+            ' Save to Cache
+            GetCache().Item(text) = CallQwenAPI
         Else
-            MsgBox "API 返回格式异常", vbCritical
-            CallQwenAPI = ""
+            If Not SilentMode Then MsgBox "API 返回格式异常", vbCritical
+            CallQwenAPI = "[Error: API Format Error]"
         End If
     Else
-        MsgBox "API 请求失败 (Status: " & http.Status & ")" & vbCrLf & UTF8BytesToString(http.ResponseBody), vbCritical
-        CallQwenAPI = ""
+        If Not SilentMode Then MsgBox "API 请求失败 (Status: " & http.Status & ")" & vbCrLf & UTF8BytesToString(http.ResponseBody), vbCritical
+        CallQwenAPI = "[Error: API Status " & http.Status & "]"
     End If
 
     Exit Function
 
 ErrorHandler:
-    MsgBox "翻译过程中发生错误: " & Err.Description, vbCritical
-    CallQwenAPI = ""
+    If Not SilentMode Then MsgBox "翻译过程中发生错误: " & Err.Description, vbCritical
+    CallQwenAPI = "[Error: " & Err.Description & "]"
 End Function
 
 ' Helper: Escape string for JSON
@@ -178,6 +210,18 @@ Private Function UTF8BytesToString(ByVal bytes As Variant) As String
     UTF8BytesToString = stream.ReadText
     stream.Close
 End Function
+
+' Cache management
+Private Function GetCache() As Object
+    If TranslationCache Is Nothing Then
+        Set TranslationCache = CreateObject("Scripting.Dictionary")
+    End If
+    Set GetCache = TranslationCache
+End Function
+
+Public Sub ClearTranslationCache()
+    Set TranslationCache = Nothing
+End Sub
 
 ' Auto-run procedures
 Sub Auto_Open()

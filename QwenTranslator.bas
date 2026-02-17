@@ -12,6 +12,56 @@ Private Const API_KEY As String = "sk-61df8f385a7c44239dc5b5410f929cca"
 Private Const BASE_URL As String = "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions"
 Private Const MODEL_NAME As String = "qwen-plus"
 
+' Module-level cache for translations
+Private TranslationCache As Object
+
+' Initialize Cache if needed
+Private Sub InitCache()
+    If TranslationCache Is Nothing Then
+        Set TranslationCache = CreateObject("Scripting.Dictionary")
+    End If
+End Sub
+
+' Clear the translation cache
+Public Sub ClearTranslationCache()
+    Set TranslationCache = Nothing
+    MsgBox "翻译缓存已清空。", vbInformation
+End Sub
+
+' User Defined Function (UDF) for use in cell formulas: =QWEN_TRANSLATE(A1)
+Public Function QWEN_TRANSLATE(ByVal text As Variant) As String
+    If IsError(text) Then
+        QWEN_TRANSLATE = ""
+        Exit Function
+    End If
+
+    Dim strText As String
+    strText = Trim(CStr(text))
+
+    If strText = "" Then
+        QWEN_TRANSLATE = ""
+        Exit Function
+    End If
+
+    ' Use cache to avoid redundant API calls
+    Call InitCache
+    If TranslationCache.Exists(strText) Then
+        QWEN_TRANSLATE = TranslationCache(strText)
+        Exit Function
+    End If
+
+    Dim result As String
+    ' Call API in silent mode (no MsgBox)
+    result = CallQwenAPI(strText, True)
+
+    ' Cache result if successful
+    If result <> "" And Left(result, 7) <> "[ERROR]" Then
+        TranslationCache(strText) = result
+    End If
+
+    QWEN_TRANSLATE = result
+End Function
+
 ' Add to right-click menu
 Public Sub AddToContextMenu()
     Dim ContextMenu As CommandBar
@@ -31,12 +81,20 @@ Public Sub AddToContextMenu()
         .FaceId = 316 ' Book icon
         .BeginGroup = True
     End With
+
+    Set MyMenu = ContextMenu.Controls.Add(Type:=msoControlButton, temporary:=True)
+    With MyMenu
+        .Caption = "清空 Qwen 缓存"
+        .OnAction = "ClearTranslationCache"
+        .FaceId = 47 ' Lightning icon or Clear icon
+    End With
 End Sub
 
 ' Remove from right-click menu
 Public Sub RemoveFromContextMenu()
     On Error Resume Next
     Application.CommandBars("Cell").Controls("Qwen 翻译").Delete
+    Application.CommandBars("Cell").Controls("清空 Qwen 缓存").Delete
     On Error GoTo 0
 End Sub
 
@@ -51,7 +109,10 @@ Public Sub TranslateSelection()
 
     If Not TypeOf Selection Is Range Then Exit Sub
 
-    Set selectedRange = Selection
+    ' Optimization: only process cells that are within the used range of the sheet
+    Set selectedRange = Intersect(Selection, ActiveSheet.UsedRange)
+    If selectedRange Is Nothing Then Exit Sub
+
     total = selectedRange.Cells.Count
 
     If total > 50 Then
@@ -66,14 +127,18 @@ Public Sub TranslateSelection()
     For Each cell In selectedRange
         ' Only translate cells with text and not numeric
         If Not IsEmpty(cell.Value) And IsNumeric(cell.Value) = False Then
-            count = count + 1
-            Application.StatusBar = "正在调用 Qwen 翻译中 (" & count & " / " & total & ")..."
+            sourceText = Trim(CStr(cell.Value))
+            If sourceText <> "" Then
+                count = count + 1
+                Application.StatusBar = "正在调用 Qwen 翻译中 (" & count & " / " & total & ")..."
 
-            sourceText = cell.Value
-            translatedText = CallQwenAPI(sourceText)
+                ' Use the UDF logic to benefit from caching
+                translatedText = QWEN_TRANSLATE(sourceText)
 
-            If translatedText <> "" Then
-                cell.Value = translatedText
+                ' Only update if no error occurred
+                If translatedText <> "" And Left(translatedText, 7) <> "[ERROR]" Then
+                    cell.Value = translatedText
+                End If
             End If
         End If
     Next cell
@@ -86,7 +151,8 @@ Public Sub TranslateSelection()
 End Sub
 
 ' API Call Logic
-Private Function CallQwenAPI(ByVal text As String) As String
+' SilentMode: If True, returns error message as string instead of showing MsgBox
+Private Function CallQwenAPI(ByVal text As String, Optional ByVal SilentMode As Boolean = False) As String
     On Error GoTo ErrorHandler
 
     Dim http As Object
@@ -96,7 +162,8 @@ Private Function CallQwenAPI(ByVal text As String) As String
 
     ' Check if API KEY is set
     If API_KEY = "" Or API_KEY = "YOUR_API_KEY_HERE" Then
-        MsgBox "请在代码中设置您的 API_KEY", vbCritical
+        If Not SilentMode Then MsgBox "请在代码中设置您的 API_KEY", vbCritical
+        CallQwenAPI = "[ERROR] API_KEY not set"
         Exit Function
     End If
 
@@ -125,19 +192,23 @@ Private Function CallQwenAPI(ByVal text As String) As String
         If json.Exists("choices") Then
             CallQwenAPI = json("choices")(1)("message")("content")
         Else
-            MsgBox "API 返回格式异常", vbCritical
-            CallQwenAPI = ""
+            If Not SilentMode Then MsgBox "API 返回格式异常", vbCritical
+            CallQwenAPI = "[ERROR] Invalid API Response"
         End If
     Else
-        MsgBox "API 请求失败 (Status: " & http.Status & ")" & vbCrLf & UTF8BytesToString(http.ResponseBody), vbCritical
-        CallQwenAPI = ""
+        Dim errorMsg As String
+        errorMsg = "API 请求失败 (Status: " & http.Status & ")"
+        If Not SilentMode Then MsgBox errorMsg & vbCrLf & UTF8BytesToString(http.ResponseBody), vbCritical
+        CallQwenAPI = "[ERROR] " & errorMsg
     End If
 
     Exit Function
 
 ErrorHandler:
-    MsgBox "翻译过程中发生错误: " & Err.Description, vbCritical
-    CallQwenAPI = ""
+    Dim errDesc As String
+    errDesc = "翻译过程中发生错误: " & Err.Description
+    If Not SilentMode Then MsgBox errDesc, vbCritical
+    CallQwenAPI = "[ERROR] " & Err.Description
 End Function
 
 ' Helper: Escape string for JSON

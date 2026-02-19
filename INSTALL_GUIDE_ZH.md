@@ -1,11 +1,11 @@
 # Excel Qwen 翻译插件安装指南 (Office 2007)
 
-本指南将指导您如何将翻译插件手动导入到 Excel 2007 中并保存为加载宏 (.xlam)，以便永久使用。
+本指南将指导您如何将翻译插件导入到 Excel 2007 中。本项目已优化为**零配置**导入，无需手动设置复杂的库引用。
 
 ## ⚠️ 重要安全提示
 
-1. **保护您的 API Key**：本项目的 `QwenTranslator.bas` 文件中包含您的 API Key。请勿将此文件发送给不信任的人员。
-2. **源码管理**：如果您使用 Git 管理此项目，建议将包含 API Key 的文件列入 `.gitignore` 或使用环境变量（虽然 VBA 处理环境变量较复杂，建议直接小心保存文件）。
+1. **保护您的 API Key**：`QwenTranslator.bas` 文件中包含您的 API Key。
+2. **源码管理**：请勿将包含 API Key 的文件推送到公共代码仓库。
 
 ## 第一步：启用“开发工具”选项卡
 
@@ -18,36 +18,44 @@
 ## 第二步：导入代码文件
 
 1. 在“开发工具”选项卡中，点击 **Visual Basic** (或按 `Alt + F11`)。
-2. 在 VBA 编辑器左侧项目资源管理器中，右键点击您的工作簿，选择 **导入文件**。
-3. 分别选择本项目中的 `JsonConverter.bas` 和 `QwenTranslator.bas` 进行导入。
+2. 在 VBA 编辑器左侧项目资源管理器中，右键点击您的工作簿（例如 `VBAProject (工作簿1)`）。
+3. 选择 **导入文件... (Import File...)**。
+4. 分别选择本项目中的 `JsonConverter.bas` 和 `QwenTranslator.bas` 进行导入。
+5. 导入完成后，您会在“模块”文件夹下看到这两个模块。
 
-## 第三步：设置必要的引用
+## 第三步：启用功能
 
-1. 在 VBA 编辑器菜单栏，点击 **工具 -> 引用**。
-2. 在弹出的列表中，找到并勾选以下两项：
-   - **Microsoft Scripting Runtime** (必须，用于 Dictionary 对象)
-   - **Microsoft WinHTTP Services, version 5.1** (必须，用于网络请求)
-3. 点击确定。
+1. **激活右键菜单**：
+   - 在 VBA 编辑器中，双击打开 `QwenTranslator` 模块。
+   - 将光标放在 `Auto_Open` 过程内，按 **F5** 运行；或者直接保存并重新打开 Excel。
+2. **确认宏启用**：
+   - 如果 Excel 顶部出现“安全警告：宏已被禁用”，请点击 **选项 -> 启用此内容**。
 
-## 第四步：保存为加载宏 (可选但推荐)
+## 第四步：保存插件 (推荐)
 
-如果您希望在所有 Excel 文件中都能使用此功能：
-1. 回到 Excel 主界面。
-2. 点击 **Office 按钮 -> 另存为 -> 其他格式**。
-3. 选择 **Excel 加载宏 (*.xlam)**，命名为 `QwenTranslator.xlam` 并保存。
-4. 进入 **Excel 选项 -> 加载项 -> 管理: Excel加载项 -> 转到**，勾选 `QwenTranslator`。
+如果您希望在所有 Excel 文件中都能永久使用此功能：
+1. 回到 Excel 主界面，点击 **Office 按钮 -> 另存为 -> 其他格式**。
+2. 在“保存类型”中选择 **Excel 加载宏 (*.xlam)**。
+3. 文件名建议设为 `QwenTranslator.xlam`。
+4. 保存后，进入 **Excel 选项 -> 加载项 -> 管理: Excel 加载项 -> 转到**。
+5. 勾选 `QwenTranslator` 并确定。
 
-## 第五步：使用方法
+## 使用说明
 
-1. 选中要翻译的单元格（支持多选）。
-2. **右键点击** 选中的单元格。
-3. 点击 **Qwen 翻译**。
+### 1. 批量翻译
+选中区域 -> 右键 -> **Qwen 翻译**。
+
+### 2. 公式翻译
+直接在单元格输入：`=QWEN_TRANSLATE(单元格引用)`。
+
+### 3. 清除缓存
+如果翻译结果有误或需要刷新，右键 -> **清除翻译缓存**。
 
 ---
 
-## 进阶修改
+## 进阶配置 (可选)
 
-如果您需要更改 API Key 或模型：
-1. 按 `Alt + F11` 打开 VBA 编辑器。
-2. 双击 `QwenTranslator` 模块。
-3. 修改顶部的 `API_KEY` 或 `MODEL_NAME` 常量。
+由于使用了后期绑定技术，您通常**不需要**手动添加引用。但如果遇到特殊环境问题，可以尝试在 VBA 编辑器中点击 **工具 -> 引用**，勾选：
+- `Microsoft Scripting Runtime`
+- `Microsoft WinHTTP Services, version 5.1`
+- `Microsoft ADO Ext. 2.8 for DDL and Security` (用于 ADODB.Stream，通常系统自带)

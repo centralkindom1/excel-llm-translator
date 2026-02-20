@@ -9,34 +9,92 @@ Option Explicit
 ' Configuration
 ' 注意：请勿公开分享包含真实 API_KEY 的文件，以免造成额度损失。
 Private Const API_KEY As String = "sk-61df8f385a7c44239dc5b5410f929cca"
+
+' Global cache for translations (Session-based)
+Private translationCache As Object
+
+' Initialize cache if not exists
+Private Sub InitCache()
+    If translationCache Is Nothing Then
+        Set translationCache = CreateObject("Scripting.Dictionary")
+    End If
+End Sub
+
+' Clear the translation cache
+Public Sub ClearTranslationCache()
+    If Not translationCache Is Nothing Then
+        translationCache.RemoveAll
+        MsgBox "翻译缓存已清空。", vbInformation
+    End If
+End Sub
+
 Private Const BASE_URL As String = "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions"
 Private Const MODEL_NAME As String = "qwen-plus"
 
+' User Defined Function for use in cell formulas
+' Usage: =QWEN_TRANSLATE(A1)
+Public Function QWEN_TRANSLATE(ByVal text As Variant) As String
+    If IsError(text) Then
+        QWEN_TRANSLATE = ""
+        Exit Function
+    End If
+
+    Dim strText As String
+    strText = Trim(CStr(text))
+
+    If strText = "" Then
+        QWEN_TRANSLATE = ""
+        Exit Function
+    End If
+
+    ' Call API with SilentMode = True
+    QWEN_TRANSLATE = CallQwenAPI(strText, True)
+End Function
+
 ' Add to right-click menu
 Public Sub AddToContextMenu()
-    Dim ContextMenu As CommandBar
-    Dim MyMenu As CommandBarControl
+    Dim cb As Object ' Use Object for late binding compatibility
+    Dim MyMenu As Object
+    Dim CacheMenu As Object
 
-    ' Delete if already exists
-    On Error Resume Next
-    Application.CommandBars("Cell").Controls("Qwen 翻译").Delete
-    On Error GoTo 0
+    ' Remove existing ones first
+    Call RemoveFromContextMenu
 
-    Set ContextMenu = Application.CommandBars("Cell")
-    Set MyMenu = ContextMenu.Controls.Add(Type:=msoControlButton, temporary:=True)
+    ' Iterate through all CommandBars named "Cell"
+    ' This ensures it appears in all views (Normal, Page Break Preview, etc.)
+    For Each cb In Application.CommandBars
+        If cb.Name = "Cell" Then
+            ' Add Translate button
+            ' Type:=1 is msoControlButton
+            Set MyMenu = cb.Controls.Add(Type:=1, Temporary:=True)
+            With MyMenu
+                .Caption = "Qwen 翻译"
+                .OnAction = "TranslateSelection"
+                .FaceId = 316 ' Book icon
+                .BeginGroup = True
+            End With
 
-    With MyMenu
-        .Caption = "Qwen 翻译"
-        .OnAction = "TranslateSelection"
-        .FaceId = 316 ' Book icon
-        .BeginGroup = True
-    End With
+            ' Add Clear Cache button
+            Set CacheMenu = cb.Controls.Add(Type:=1, Temporary:=True)
+            With CacheMenu
+                .Caption = "清空翻译缓存"
+                .OnAction = "ClearTranslationCache"
+                .FaceId = 1965 ' Eraser icon
+            End With
+        End If
+    Next cb
 End Sub
 
 ' Remove from right-click menu
 Public Sub RemoveFromContextMenu()
+    Dim cb As Object
     On Error Resume Next
-    Application.CommandBars("Cell").Controls("Qwen 翻译").Delete
+    For Each cb In Application.CommandBars
+        If cb.Name = "Cell" Then
+            cb.Controls("Qwen 翻译").Delete
+            cb.Controls("清空翻译缓存").Delete
+        End If
+    Next cb
     On Error GoTo 0
 End Sub
 
@@ -86,7 +144,7 @@ Public Sub TranslateSelection()
 End Sub
 
 ' API Call Logic
-Private Function CallQwenAPI(ByVal text As String) As String
+Private Function CallQwenAPI(ByVal text As String, Optional ByVal SilentMode As Boolean = False) As String
     On Error GoTo ErrorHandler
 
     Dim http As Object
@@ -94,9 +152,17 @@ Private Function CallQwenAPI(ByVal text As String) As String
     Dim response As String
     Dim json As Object
 
+    ' Initialize Cache and check for existing translation
+    Call InitCache
+    If translationCache.Exists(text) Then
+        CallQwenAPI = translationCache(text)
+        Exit Function
+    End If
+
     ' Check if API KEY is set
     If API_KEY = "" Or API_KEY = "YOUR_API_KEY_HERE" Then
-        MsgBox "请在代码中设置您的 API_KEY", vbCritical
+        If Not SilentMode Then MsgBox "请在代码中设置您的 API_KEY", vbCritical
+        CallQwenAPI = "Error: Missing API Key"
         Exit Function
     End If
 
@@ -124,20 +190,24 @@ Private Function CallQwenAPI(ByVal text As String) As String
         ' Qwen API structure: json("choices")(1)("message")("content")
         If json.Exists("choices") Then
             CallQwenAPI = json("choices")(1)("message")("content")
+            ' Save to cache for future use
+            translationCache.Add text, CallQwenAPI
         Else
-            MsgBox "API 返回格式异常", vbCritical
-            CallQwenAPI = ""
+            If Not SilentMode Then MsgBox "API 返回格式异常", vbCritical
+            CallQwenAPI = "Error: API Format"
         End If
     Else
-        MsgBox "API 请求失败 (Status: " & http.Status & ")" & vbCrLf & UTF8BytesToString(http.ResponseBody), vbCritical
-        CallQwenAPI = ""
+        If Not SilentMode Then
+            MsgBox "API 请求失败 (Status: " & http.Status & ")" & vbCrLf & UTF8BytesToString(http.ResponseBody), vbCritical
+        End If
+        CallQwenAPI = "Error: HTTP " & http.Status
     End If
 
     Exit Function
 
 ErrorHandler:
-    MsgBox "翻译过程中发生错误: " & Err.Description, vbCritical
-    CallQwenAPI = ""
+    If Not SilentMode Then MsgBox "翻译过程中发生错误: " & Err.Description, vbCritical
+    CallQwenAPI = "Error: " & Err.Description
 End Function
 
 ' Helper: Escape string for JSON

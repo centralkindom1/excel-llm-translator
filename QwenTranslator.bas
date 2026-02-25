@@ -12,32 +12,90 @@ Private Const API_KEY As String = "sk-61df8f385a7c44239dc5b5410f929cca"
 Private Const BASE_URL As String = "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions"
 Private Const MODEL_NAME As String = "qwen-plus"
 
+' Session Cache
+Private TranslationCache As Object
+
+' ==========================================================
+' User Defined Functions (UDF)
+' ==========================================================
+
+''
+' Translate text directly in Excel formulas
+' Usage: =QWEN_TRANSLATE(A1)
+''
+Public Function QWEN_TRANSLATE(ByVal text As Variant) As String
+    If IsError(text) Then
+        QWEN_TRANSLATE = "[Error Value]"
+        Exit Function
+    End If
+
+    Dim cleanText As String
+    cleanText = Trim(CStr(text))
+
+    If cleanText = "" Then
+        QWEN_TRANSLATE = ""
+        Exit Function
+    End If
+
+    QWEN_TRANSLATE = CallQwenAPI(cleanText, True)
+End Function
+
+' ==========================================================
+' UI & Menu Logic
+' ==========================================================
+
 ' Add to right-click menu
 Public Sub AddToContextMenu()
-    Dim ContextMenu As CommandBar
+    Dim cb As CommandBar
     Dim MyMenu As CommandBarControl
+    Dim CacheMenu As CommandBarControl
 
-    ' Delete if already exists
-    On Error Resume Next
-    Application.CommandBars("Cell").Controls("Qwen 翻译").Delete
-    On Error GoTo 0
+    ' Loop through all Cell context menus (Normal, Page Break Preview, etc.)
+    For Each cb In Application.CommandBars
+        If cb.Name = "Cell" Then
+            ' Delete if already exists
+            On Error Resume Next
+            cb.Controls("Qwen 翻译").Delete
+            cb.Controls("清空翻译缓存").Delete
+            On Error GoTo 0
 
-    Set ContextMenu = Application.CommandBars("Cell")
-    Set MyMenu = ContextMenu.Controls.Add(Type:=msoControlButton, temporary:=True)
+            ' Add Translate button
+            Set MyMenu = cb.Controls.Add(Type:=1, temporary:=True) ' msoControlButton = 1
+            With MyMenu
+                .Caption = "Qwen 翻译"
+                .OnAction = "TranslateSelection"
+                .FaceId = 316 ' Book icon
+                .BeginGroup = True
+            End With
 
-    With MyMenu
-        .Caption = "Qwen 翻译"
-        .OnAction = "TranslateSelection"
-        .FaceId = 316 ' Book icon
-        .BeginGroup = True
-    End With
+            ' Add Clear Cache button
+            Set CacheMenu = cb.Controls.Add(Type:=1, temporary:=True) ' msoControlButton = 1
+            With CacheMenu
+                .Caption = "清空翻译缓存"
+                .OnAction = "ClearTranslationCache"
+                .FaceId = 1991 ' Eraser/Clear icon
+            End With
+        End If
+    Next cb
 End Sub
 
 ' Remove from right-click menu
 Public Sub RemoveFromContextMenu()
-    On Error Resume Next
-    Application.CommandBars("Cell").Controls("Qwen 翻译").Delete
-    On Error GoTo 0
+    Dim cb As CommandBar
+    For Each cb In Application.CommandBars
+        If cb.Name = "Cell" Then
+            On Error Resume Next
+            cb.Controls("Qwen 翻译").Delete
+            cb.Controls("清空翻译缓存").Delete
+            On Error GoTo 0
+        End If
+    Next cb
+End Sub
+
+' Clear session cache
+Public Sub ClearTranslationCache()
+    Set TranslationCache = Nothing
+    MsgBox "翻译缓存已清空。", vbInformation
 End Sub
 
 ' Main entry point for selection translation
@@ -46,48 +104,78 @@ Public Sub TranslateSelection()
     Dim selectedRange As Range
     Dim sourceText As String
     Dim translatedText As String
-    Dim count As Integer
-    Dim total As Integer
+    Dim count As Long
+    Dim total As Long
+    Dim processed As Long
 
     If Not TypeOf Selection Is Range Then Exit Sub
 
-    Set selectedRange = Selection
-    total = selectedRange.Cells.Count
+    ' Optimize selection: only process cells within the used range
+    Set selectedRange = Intersect(Selection, ActiveSheet.UsedRange)
+    If selectedRange Is Nothing Then
+        MsgBox "选定范围内没有内容。", vbExclamation
+        Exit Sub
+    End If
 
+    total = selectedRange.Cells.Count
     If total > 50 Then
-        If MsgBox("您选择了 " & total & " 个单元格，翻译可能需要较长时间，是否继续？", vbYesNo + vbQuestion) = vbNo Then
+        If MsgBox("您选择了 " & total & " 个有效单元格，翻译可能需要较长时间，是否继续？", vbYesNo + vbQuestion) = vbNo Then
             Exit Sub
         End If
     End If
 
     Application.Cursor = xlWait
     count = 0
+    processed = 0
 
     For Each cell In selectedRange
-        ' Only translate cells with text and not numeric
-        If Not IsEmpty(cell.Value) And IsNumeric(cell.Value) = False Then
-            count = count + 1
-            Application.StatusBar = "正在调用 Qwen 翻译中 (" & count & " / " & total & ")..."
+        ' Skip error cells and numeric cells
+        If Not IsError(cell.Value) Then
+            If Not IsEmpty(cell.Value) And Not IsNumeric(cell.Value) Then
+                count = count + 1
+                Application.StatusBar = "正在调用 Qwen 翻译中 (" & count & " / " & total & ")..."
 
-            sourceText = cell.Value
-            translatedText = CallQwenAPI(sourceText)
+                sourceText = Trim(CStr(cell.Value))
+                If sourceText <> "" Then
+                    translatedText = CallQwenAPI(sourceText, False)
 
-            If translatedText <> "" Then
-                cell.Value = translatedText
+                    ' Only update if we got a result and it's not an error message
+                    If translatedText <> "" And Left(translatedText, 7) <> "[Error:" Then
+                        cell.Value = translatedText
+                        processed = processed + 1
+                    End If
+                End If
             End If
         End If
+
+        ' Check if user wants to abort (simple way is difficult in VBA without DoEvents,
+        ' but we'll keep it simple for now)
     Next cell
 
     Application.Cursor = xlDefault
     Application.StatusBar = False
-    If count > 0 Then
-        MsgBox "翻译完成！已处理 " & count & " 个单元格。", vbInformation
+
+    If processed > 0 Then
+        MsgBox "翻译完成！已处理 " & processed & " 个单元格。", vbInformation
+    ElseIf count > 0 Then
+        MsgBox "翻译未能成功处理任何单元格，请检查网络或 API Key。", vbExclamation
     End If
 End Sub
 
 ' API Call Logic
-Private Function CallQwenAPI(ByVal text As String) As String
+Private Function CallQwenAPI(ByVal text As String, Optional ByVal SilentMode As Boolean = False) As String
     On Error GoTo ErrorHandler
+
+    ' Initialize Cache if needed
+    If TranslationCache Is Nothing Then
+        Set TranslationCache = CreateObject("Scripting.Dictionary")
+    End If
+
+    ' Check Cache
+    If TranslationCache.Exists(text) Then
+        CallQwenAPI = TranslationCache(text)
+        Exit Function
+    End If
 
     Dim http As Object
     Dim payload As String
@@ -96,7 +184,8 @@ Private Function CallQwenAPI(ByVal text As String) As String
 
     ' Check if API KEY is set
     If API_KEY = "" Or API_KEY = "YOUR_API_KEY_HERE" Then
-        MsgBox "请在代码中设置您的 API_KEY", vbCritical
+        If Not SilentMode Then MsgBox "请在代码中设置您的 API_KEY", vbCritical
+        CallQwenAPI = "[Error: No API Key]"
         Exit Function
     End If
 
@@ -124,30 +213,61 @@ Private Function CallQwenAPI(ByVal text As String) As String
         ' Qwen API structure: json("choices")(1)("message")("content")
         If json.Exists("choices") Then
             CallQwenAPI = json("choices")(1)("message")("content")
+            ' Save to Cache
+            TranslationCache(text) = CallQwenAPI
         Else
-            MsgBox "API 返回格式异常", vbCritical
-            CallQwenAPI = ""
+            If Not SilentMode Then MsgBox "API 返回格式异常", vbCritical
+            CallQwenAPI = "[Error: API Format]"
         End If
     Else
-        MsgBox "API 请求失败 (Status: " & http.Status & ")" & vbCrLf & UTF8BytesToString(http.ResponseBody), vbCritical
-        CallQwenAPI = ""
+        If Not SilentMode Then
+            MsgBox "API 请求失败 (Status: " & http.Status & ")" & vbCrLf & UTF8BytesToString(http.ResponseBody), vbCritical
+        End If
+        CallQwenAPI = "[Error: HTTP " & http.Status & "]"
     End If
 
     Exit Function
 
 ErrorHandler:
-    MsgBox "翻译过程中发生错误: " & Err.Description, vbCritical
-    CallQwenAPI = ""
+    If Not SilentMode Then MsgBox "翻译过程中发生错误: " & Err.Description, vbCritical
+    CallQwenAPI = "[Error: " & Err.Description & "]"
 End Function
 
 ' Helper: Escape string for JSON
 Private Function JsonEscape(ByVal str As String) As String
+    Dim i As Long
+    Dim c As String
+    Dim a As Integer
     Dim res As String
-    res = Replace(str, "\", "\\")
-    res = Replace(res, """", "\""")
-    res = Replace(res, vbCr, "\r")
-    res = Replace(res, vbLf, "\n")
-    res = Replace(res, vbTab, "\t")
+
+    res = ""
+    For i = 1 To Len(str)
+        c = Mid(str, i, 1)
+        a = AscW(c)
+
+        If a = 34 Then ' "
+            res = res & "\"""
+        ElseIf a = 92 Then ' \
+            res = res & "\\"
+        ElseIf a = 47 Then ' /
+            res = res & "\/"
+        ElseIf a = 8 Then ' backspace
+            res = res & "\b"
+        ElseIf a = 12 Then ' form feed
+            res = res & "\f"
+        ElseIf a = 10 Then ' line feed
+            res = res & "\n"
+        ElseIf a = 13 Then ' carriage return
+            res = res & "\r"
+        ElseIf a = 9 Then ' tab
+            res = res & "\t"
+        ElseIf a < 32 Then ' control characters
+            res = res & "\u" & Right("0000" & Hex(a), 4)
+        Else
+            res = res & c
+        End If
+    Next i
+
     JsonEscape = """" & res & """"
 End Function
 

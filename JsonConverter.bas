@@ -154,8 +154,8 @@ Private Function json_ParseString() As String
             Select Case Mid(json_Buffer, json_Index, 1)
                 Case """", "\", "/"
                     res = res & Mid(json_Buffer, json_Index, 1)
-                Case "b": res = res & vbBack
-                Case "f": res = res & vbFormFeed
+                Case "b": res = res & Chr(8) ' Backspace
+                Case "f": res = res & Chr(12) ' Form feed
                 Case "n": res = res & vbLf
                 Case "r": res = res & vbCr
                 Case "t": res = res & vbTab

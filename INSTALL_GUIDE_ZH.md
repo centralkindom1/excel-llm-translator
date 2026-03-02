@@ -23,11 +23,13 @@
 
 ## 第三步：设置必要的引用
 
-1. 在 VBA 编辑器菜单栏，点击 **工具 -> 引用**。
-2. 在弹出的列表中，找到并勾选以下两项：
-   - **Microsoft Scripting Runtime** (必须，用于 Dictionary 对象)
-   - **Microsoft WinHTTP Services, version 5.1** (必须，用于网络请求)
-3. 点击确定。
+本项目已通过 **Late Binding (后期绑定)** 技术最大程度减少了对手动引用的依赖。在大多数情况下，您**不需要**额外手动设置引用即可运行。
+
+1. 如果您在运行中遇到“未定义类型”错误，请检查以下引用（可选）：
+   - **Microsoft Scripting Runtime**
+   - **Microsoft WinHTTP Services, version 5.1**
+   - **Microsoft ActiveX Data Objects (ADO)**
+2. 点击确定。
 
 ## 第四步：保存为加载宏 (可选但推荐)
 

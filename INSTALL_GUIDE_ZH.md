@@ -5,7 +5,7 @@
 ## ⚠️ 重要安全提示
 
 1. **保护您的 API Key**：本项目的 `QwenTranslator.bas` 文件中包含您的 API Key。请勿将此文件发送给不信任的人员。
-2. **源码管理**：如果您使用 Git 管理此项目，建议将包含 API Key 的文件列入 `.gitignore` 或使用环境变量（虽然 VBA 处理环境变量较复杂，建议直接小心保存文件）。
+2. **源码管理**：如果您使用 Git 管理此项目，建议将包含 API Key 的文件列入 `.gitignore` 或使用私有仓库。
 
 ## 第一步：启用“开发工具”选项卡
 
@@ -18,14 +18,14 @@
 ## 第二步：导入代码文件
 
 1. 在“开发工具”选项卡中，点击 **Visual Basic** (或按 `Alt + F11`)。
-2. 在 VBA 编辑器左侧项目资源管理器中，右键点击您的工作簿，选择 **导入文件**。
+2. 在 VBA 编辑器左侧项目资源管理器中，右键点击您的工作簿（例如 `VBAProject (Book1)`），选择 **导入文件**。
 3. 分别选择本项目中的 `JsonConverter.bas` 和 `QwenTranslator.bas` 进行导入。
 
 ## 第三步：设置必要的引用
 
 1. 在 VBA 编辑器菜单栏，点击 **工具 -> 引用**。
 2. 在弹出的列表中，找到并勾选以下两项：
-   - **Microsoft Scripting Runtime** (必须，用于 Dictionary 对象)
+   - **Microsoft Scripting Runtime** (必须，用于 Dictionary 对象和缓存)
    - **Microsoft WinHTTP Services, version 5.1** (必须，用于网络请求)
 3. 点击确定。
 
@@ -39,9 +39,14 @@
 
 ## 第五步：使用方法
 
+### 批量翻译
 1. 选中要翻译的单元格（支持多选）。
 2. **右键点击** 选中的单元格。
 3. 点击 **Qwen 翻译**。
+
+### 公式翻译
+在任意单元格中输入：
+`=QWEN_TRANSLATE(A1)`
 
 ---
 

@@ -21,13 +21,17 @@
 2. 在 VBA 编辑器左侧项目资源管理器中，右键点击您的工作簿，选择 **导入文件**。
 3. 分别选择本项目中的 `JsonConverter.bas` 和 `QwenTranslator.bas` 进行导入。
 
-## 第三步：设置必要的引用
+## 第三步：设置必要的引用 (可选但推荐)
 
+本项目已针对 Excel 2007 进行了优化，主要功能采用了 **后期绑定 (Late Binding)** 技术，旨在减少对特定引用库的依赖。
+
+但在某些环境下，为了保证 `Scripting.Dictionary` 的最佳稳定性，仍建议按照以下步骤勾选：
 1. 在 VBA 编辑器菜单栏，点击 **工具 -> 引用**。
-2. 在弹出的列表中，找到并勾选以下两项：
-   - **Microsoft Scripting Runtime** (必须，用于 Dictionary 对象)
-   - **Microsoft WinHTTP Services, version 5.1** (必须，用于网络请求)
+2. 在弹出的列表中，勾选：
+   - **Microsoft Scripting Runtime**
 3. 点击确定。
+
+*注意：`WinHTTP` 和 `ADODB.Stream` 均已通过 `CreateObject` 后期绑定，无需手动引用。*
 
 ## 第四步：保存为加载宏 (可选但推荐)
 

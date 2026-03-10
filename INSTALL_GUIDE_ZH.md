@@ -25,7 +25,7 @@
 
 1. 在 VBA 编辑器菜单栏，点击 **工具 -> 引用**。
 2. 在弹出的列表中，找到并勾选以下两项：
-   - **Microsoft Scripting Runtime** (必须，用于 Dictionary 对象)
+   - **Microsoft Scripting Runtime** (推荐，虽然代码使用了后期绑定，但启用此项可提高稳定性)
    - **Microsoft WinHTTP Services, version 5.1** (必须，用于网络请求)
 3. 点击确定。
 

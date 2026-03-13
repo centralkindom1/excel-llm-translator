@@ -24,10 +24,10 @@
 ## 第三步：设置必要的引用
 
 1. 在 VBA 编辑器菜单栏，点击 **工具 -> 引用**。
-2. 在弹出的列表中，找到并勾选以下两项：
-   - **Microsoft Scripting Runtime** (必须，用于 Dictionary 对象)
-   - **Microsoft WinHTTP Services, version 5.1** (必须，用于网络请求)
-3. 点击确定。
+2. 虽然插件使用了后期绑定 (Late Binding) 以增强兼容性，但为了最佳性能，建议勾选：
+   - **Microsoft Scripting Runtime**
+   - **Microsoft WinHTTP Services, version 5.1**
+3. 如果在导入后遇到 `Scripting.Dictionary` 相关错误，请务必确保第一项已勾选。
 
 ## 第四步：保存为加载宏 (可选但推荐)
 

@@ -23,10 +23,12 @@
 
 ## 第三步：设置必要的引用
 
+虽然本项目尽可能使用了后期绑定（Late Binding），但为了确保在 Excel 2007 上的稳定性，建议设置以下引用：
+
 1. 在 VBA 编辑器菜单栏，点击 **工具 -> 引用**。
 2. 在弹出的列表中，找到并勾选以下两项：
-   - **Microsoft Scripting Runtime** (必须，用于 Dictionary 对象)
-   - **Microsoft WinHTTP Services, version 5.1** (必须，用于网络请求)
+   - **Microsoft Scripting Runtime** (推荐，用于 Dictionary 对象支持)
+   - **Microsoft WinHTTP Services, version 5.1** (必须，用于 WinHTTP 请求)
 3. 点击确定。
 
 ## 第四步：保存为加载宏 (可选但推荐)
@@ -39,9 +41,17 @@
 
 ## 第五步：使用方法
 
-1. 选中要翻译的单元格（支持多选）。
-2. **右键点击** 选中的单元格。
-3. 点击 **Qwen 翻译**。
+### 1. 右键批量翻译
+- 选中要翻译的单元格。
+- **右键点击** 选中的单元格。
+- 点击 **Qwen 翻译**。
+
+### 2. 公式实时翻译
+- 在单元格中输入 `=QWEN_TRANSLATE("Hello")` 或 `=QWEN_TRANSLATE(A1)`。
+- 翻译结果将作为公式结果显示。
+
+### 3. 管理缓存
+- 如果 API 报错或需要刷新结果，可以通过右键菜单选择 **“清空翻译缓存”**。
 
 ---
 

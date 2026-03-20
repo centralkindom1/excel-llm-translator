@@ -154,8 +154,8 @@ Private Function json_ParseString() As String
             Select Case Mid(json_Buffer, json_Index, 1)
                 Case """", "\", "/"
                     res = res & Mid(json_Buffer, json_Index, 1)
-                Case "b": res = res & vbBack
-                Case "f": res = res & vbFormFeed
+                Case "b": res = res & Chr(8)  ' vbBack is not always defined in legacy VBA
+                Case "f": res = res & Chr(12) ' vbFormFeed is not always defined in legacy VBA
                 Case "n": res = res & vbLf
                 Case "r": res = res & vbCr
                 Case "t": res = res & vbTab
@@ -188,7 +188,7 @@ End Function
 Private Sub json_SkipWhitespace()
     Do While json_Index <= json_BufferLength
         Select Case Mid(json_Buffer, json_Index, 1)
-            Case " ", vbTab, vbCr, vbLf
+            Case " ", vbTab, vbCr, vbLf, Chr(10), Chr(13)
                 json_Index = json_Index + 1
             Case Else
                 Exit Sub

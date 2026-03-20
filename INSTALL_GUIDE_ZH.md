@@ -23,10 +23,12 @@
 
 ## 第三步：设置必要的引用
 
+由于本项目已针对 Office 2007 进行了**后期绑定 (Late Binding)** 优化，大部分对象（如 Dictionary 和 WinHttpRequest）会自动创建。但为了确保网络请求的稳定性，建议手动开启以下引用：
+
 1. 在 VBA 编辑器菜单栏，点击 **工具 -> 引用**。
-2. 在弹出的列表中，找到并勾选以下两项：
-   - **Microsoft Scripting Runtime** (必须，用于 Dictionary 对象)
-   - **Microsoft WinHTTP Services, version 5.1** (必须，用于网络请求)
+2. 在弹出的列表中，找到并勾选以下项：
+   - **Microsoft WinHTTP Services, version 5.1** (必须，用于网络 API 调用)
+   - **Microsoft ActiveX Data Objects 2.8 Library** (或类似版本，用于处理 UTF-8 编码)
 3. 点击确定。
 
 ## 第四步：保存为加载宏 (可选但推荐)

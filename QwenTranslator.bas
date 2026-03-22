@@ -12,10 +12,13 @@ Private Const API_KEY As String = "sk-61df8f385a7c44239dc5b5410f929cca"
 Private Const BASE_URL As String = "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions"
 Private Const MODEL_NAME As String = "qwen-plus"
 
+' Module-level cache for translations
+Private TranslationCache As Object
+
 ' Add to right-click menu
 Public Sub AddToContextMenu()
-    Dim ContextMenu As CommandBar
-    Dim MyMenu As CommandBarControl
+    Dim ContextMenu As Object ' CommandBar (Late Binding)
+    Dim MyMenu As Object ' CommandBarControl (Late Binding)
 
     ' Delete if already exists
     On Error Resume Next
@@ -31,14 +34,47 @@ Public Sub AddToContextMenu()
         .FaceId = 316 ' Book icon
         .BeginGroup = True
     End With
+
+    ' Add "Clear Cache" menu item
+    Set MyMenu = ContextMenu.Controls.Add(Type:=1, temporary:=True)
+    With MyMenu
+        .Caption = "清空翻译缓存"
+        .OnAction = "ClearTranslationCache"
+        .FaceId = 1991 ' Refresh icon
+    End With
 End Sub
 
 ' Remove from right-click menu
 Public Sub RemoveFromContextMenu()
     On Error Resume Next
     Application.CommandBars("Cell").Controls("Qwen 翻译").Delete
+    Application.CommandBars("Cell").Controls("清空翻译缓存").Delete
     On Error GoTo 0
 End Sub
+
+' Clear the translation cache
+Public Sub ClearTranslationCache()
+    Set TranslationCache = Nothing
+    MsgBox "翻译缓存已清空。", vbInformation
+End Sub
+
+' Excel User Defined Function (UDF)
+Public Function QWEN_TRANSLATE(ByVal text As Variant) As String
+    If IsError(text) Then
+        QWEN_TRANSLATE = "错误: 单元格包含错误值"
+        Exit Function
+    End If
+
+    Dim cleanText As String
+    cleanText = Trim(CStr(text))
+
+    If cleanText = "" Then
+        QWEN_TRANSLATE = ""
+        Exit Function
+    End If
+
+    QWEN_TRANSLATE = CallQwenAPI(cleanText, True)
+End Function
 
 ' Main entry point for selection translation
 Public Sub TranslateSelection()
@@ -46,13 +82,23 @@ Public Sub TranslateSelection()
     Dim selectedRange As Range
     Dim sourceText As String
     Dim translatedText As String
-    Dim count As Integer
-    Dim total As Integer
+    Dim count As Long
+    Dim total As Long
+    Dim errorCount As Integer
+    Dim skipErrors As Boolean
 
     If Not TypeOf Selection Is Range Then Exit Sub
 
-    Set selectedRange = Selection
+    ' Intersect with UsedRange to avoid processing empty rows/columns
+    Set selectedRange = Intersect(Selection, ActiveSheet.UsedRange)
+    If selectedRange Is Nothing Then
+        MsgBox "未选中有内容或在工作表使用范围内的单元格。", vbExclamation
+        Exit Sub
+    End If
+
     total = selectedRange.Cells.Count
+    errorCount = 0
+    skipErrors = False
 
     If total > 50 Then
         If MsgBox("您选择了 " & total & " 个单元格，翻译可能需要较长时间，是否继续？", vbYesNo + vbQuestion) = vbNo Then
@@ -64,16 +110,30 @@ Public Sub TranslateSelection()
     count = 0
 
     For Each cell In selectedRange
-        ' Only translate cells with text and not numeric
-        If Not IsEmpty(cell.Value) And IsNumeric(cell.Value) = False Then
-            count = count + 1
-            Application.StatusBar = "正在调用 Qwen 翻译中 (" & count & " / " & total & ")..."
+        ' Only translate cells with text and not numeric and not error
+        If Not IsError(cell.Value) Then
+            If Not IsEmpty(cell.Value) And IsNumeric(cell.Value) = False Then
+                count = count + 1
+                Application.StatusBar = "正在调用 Qwen 翻译中 (" & count & " / " & total & ")..."
+                DoEvents ' Keep UI responsive
 
-            sourceText = cell.Value
-            translatedText = CallQwenAPI(sourceText)
+                sourceText = cell.Value
+                translatedText = CallQwenAPI(sourceText, skipErrors)
 
-            If translatedText <> "" Then
-                cell.Value = translatedText
+                If InStr(translatedText, "Error:") = 1 Then
+                    errorCount = errorCount + 1
+                    If Not skipErrors Then
+                        If MsgBox("翻译失败: " & translatedText & vbCrLf & "是否跳过后续错误？", vbYesNo + vbQuestion) = vbYes Then
+                            skipErrors = True
+                        Else
+                            Exit For
+                        End If
+                    End If
+                Else
+                    If translatedText <> "" Then
+                        cell.Value = translatedText
+                    End If
+                End If
             End If
         End If
     Next cell
@@ -86,8 +146,19 @@ Public Sub TranslateSelection()
 End Sub
 
 ' API Call Logic
-Private Function CallQwenAPI(ByVal text As String) As String
+Private Function CallQwenAPI(ByVal text As String, Optional ByVal SilentMode As Boolean = False) As String
     On Error GoTo ErrorHandler
+
+    ' Initialize cache if needed
+    If TranslationCache Is Nothing Then
+        Set TranslationCache = CreateObject("Scripting.Dictionary")
+    End If
+
+    ' Check cache
+    If TranslationCache.Exists(text) Then
+        CallQwenAPI = TranslationCache(text)
+        Exit Function
+    End If
 
     Dim http As Object
     Dim payload As String
@@ -108,6 +179,8 @@ Private Function CallQwenAPI(ByVal text As String) As String
               "]}"
 
     Set http = CreateObject("WinHttp.WinHttpRequest.5.1")
+    ' Set timeouts: resolve, connect, send, receive (ms)
+    http.SetTimeouts 0, 60000, 30000, 120000
 
     http.Open "POST", BASE_URL, False
     http.SetRequestHeader "Content-Type", "application/json; charset=utf-8"
@@ -123,31 +196,63 @@ Private Function CallQwenAPI(ByVal text As String) As String
 
         ' Qwen API structure: json("choices")(1)("message")("content")
         If json.Exists("choices") Then
-            CallQwenAPI = json("choices")(1)("message")("content")
+            If json("choices").Count > 0 Then
+                If json("choices")(1).Exists("message") Then
+                    If json("choices")(1)("message").Exists("content") Then
+                        CallQwenAPI = json("choices")(1)("message")("content")
+                        ' Save to cache
+                        TranslationCache(text) = CallQwenAPI
+                    Else
+                        CallQwenAPI = "Error: API Response missing 'content'"
+                    End If
+                Else
+                    CallQwenAPI = "Error: API Response missing 'message'"
+                End If
+            Else
+                CallQwenAPI = "Error: API Response 'choices' is empty"
+            End If
         Else
-            MsgBox "API 返回格式异常", vbCritical
-            CallQwenAPI = ""
+            If Not SilentMode Then MsgBox "API 返回格式异常", vbCritical
+            CallQwenAPI = "Error: API 返回格式异常"
         End If
     Else
-        MsgBox "API 请求失败 (Status: " & http.Status & ")" & vbCrLf & UTF8BytesToString(http.ResponseBody), vbCritical
-        CallQwenAPI = ""
+        If Not SilentMode Then MsgBox "API 请求失败 (Status: " & http.Status & ")" & vbCrLf & UTF8BytesToString(http.ResponseBody), vbCritical
+        CallQwenAPI = "Error: API 请求失败 " & http.Status
     End If
 
     Exit Function
 
 ErrorHandler:
-    MsgBox "翻译过程中发生错误: " & Err.Description, vbCritical
-    CallQwenAPI = ""
+    If Not SilentMode Then MsgBox "翻译过程中发生错误: " & Err.Description, vbCritical
+    CallQwenAPI = "Error: " & Err.Description
 End Function
 
 ' Helper: Escape string for JSON
+' Handles all control characters (ASCII < 32) using \u00XX format
 Private Function JsonEscape(ByVal str As String) As String
+    Dim i As Long
+    Dim c As String
     Dim res As String
-    res = Replace(str, "\", "\\")
-    res = Replace(res, """", "\""")
-    res = Replace(res, vbCr, "\r")
-    res = Replace(res, vbLf, "\n")
-    res = Replace(res, vbTab, "\t")
+
+    For i = 1 To Len(str)
+        c = Mid(str, i, 1)
+        Select Case c
+            Case "\": res = res & "\\"
+            Case """": res = res & "\"""
+            Case Chr(8): res = res & "\b"
+            Case Chr(9): res = res & "\t"
+            Case Chr(10): res = res & "\n"
+            Case Chr(12): res = res & "\f"
+            Case Chr(13): res = res & "\r"
+            Case Else
+                If AscW(c) < 32 Then
+                    res = res & "\u" & Right("0000" & Hex(AscW(c)), 4)
+                Else
+                    res = res & c
+                End If
+        End Select
+    Next i
+
     JsonEscape = """" & res & """"
 End Function
 
@@ -161,6 +266,10 @@ Private Function StringToUTF8Bytes(ByVal str As String) As Variant
     stream.WriteText str
     stream.Position = 0
     stream.Type = 1 ' adTypeBinary
+    ' Handle potential BOM (Byte Order Mark) issues
+    If stream.Size >= 3 Then
+        stream.Position = 3 ' Skip UTF-8 BOM
+    End If
     StringToUTF8Bytes = stream.Read
     stream.Close
 End Function

@@ -25,8 +25,9 @@
 
 1. 在 VBA 编辑器菜单栏，点击 **工具 -> 引用**。
 2. 在弹出的列表中，找到并勾选以下两项：
-   - **Microsoft Scripting Runtime** (必须，用于 Dictionary 对象)
+   - **Microsoft Scripting Runtime** (强烈推荐)
    - **Microsoft WinHTTP Services, version 5.1** (必须，用于网络请求)
+   - **Microsoft ActiveX Data Objects 2.8 Library** (或更高版本，必须，用于 UTF-8 编码支持)
 3. 点击确定。
 
 ## 第四步：保存为加载宏 (可选但推荐)

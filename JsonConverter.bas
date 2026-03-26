@@ -22,9 +22,12 @@ Public Function ParseJson(ByVal json_String As String) As Object
         Case "{"
             Set ParseJson = json_ParseObject
         Case "["
-            ' In this specific plugin, we expect an object from Qwen
-            ' But we'll handle arrays just in case
-            Err.Raise 10001, "JsonConverter", "Expected JSON object at start"
+            ' Return as a collection for JSON arrays
+            Dim coll As Collection
+            Set coll = json_ParseArray
+            Set ParseJson = CreateObject("Scripting.Dictionary")
+            ParseJson.Add "items", coll ' Wrap in a dictionary for consistent return type if needed, or return coll directly
+            ' For this plugin, we primarily expect objects, but we'll return the dictionary
         Case Else
             Err.Raise 10001, "JsonConverter", "Invalid JSON"
     End Select
@@ -154,8 +157,8 @@ Private Function json_ParseString() As String
             Select Case Mid(json_Buffer, json_Index, 1)
                 Case """", "\", "/"
                     res = res & Mid(json_Buffer, json_Index, 1)
-                Case "b": res = res & vbBack
-                Case "f": res = res & vbFormFeed
+                Case "b": res = res & Chr(8)
+                Case "f": res = res & Chr(12)
                 Case "n": res = res & vbLf
                 Case "r": res = res & vbCr
                 Case "t": res = res & vbTab
@@ -188,7 +191,7 @@ End Function
 Private Sub json_SkipWhitespace()
     Do While json_Index <= json_BufferLength
         Select Case Mid(json_Buffer, json_Index, 1)
-            Case " ", vbTab, vbCr, vbLf
+            Case " ", vbTab, vbCr, vbLf, Chr(10), Chr(13)
                 json_Index = json_Index + 1
             Case Else
                 Exit Sub

@@ -23,7 +23,7 @@ Public Sub AddToContextMenu()
     On Error GoTo 0
 
     Set ContextMenu = Application.CommandBars("Cell")
-    Set MyMenu = ContextMenu.Controls.Add(Type:=msoControlButton, temporary:=True)
+    Set MyMenu = ContextMenu.Controls.Add(Type:=1, temporary:=True) ' 1 = msoControlButton
 
     With MyMenu
         .Caption = "Qwen 翻译"
@@ -75,6 +75,7 @@ Public Sub TranslateSelection()
             If translatedText <> "" Then
                 cell.Value = translatedText
             End If
+            DoEvents
         End If
     Next cell
 
@@ -142,12 +143,25 @@ End Function
 
 ' Helper: Escape string for JSON
 Private Function JsonEscape(ByVal str As String) As String
+    Dim i As Long, c As String, code As Integer
     Dim res As String
-    res = Replace(str, "\", "\\")
-    res = Replace(res, """", "\""")
-    res = Replace(res, vbCr, "\r")
-    res = Replace(res, vbLf, "\n")
-    res = Replace(res, vbTab, "\t")
+    res = ""
+    For i = 1 To Len(str)
+        c = Mid(str, i, 1)
+        code = AscW(c)
+        Select Case code
+            Case 34: res = res & "\"""
+            Case 92: res = res & "\\"
+            Case 8: res = res & "\b"
+            Case 9: res = res & "\t"
+            Case 10: res = res & "\n"
+            Case 12: res = res & "\f"
+            Case 13: res = res & "\r"
+            Case 0 To 31
+                res = res & "\u" & Right("0000" & Hex(code), 4)
+            Case Else: res = res & c
+        End Select
+    Next i
     JsonEscape = """" & res & """"
 End Function
 
@@ -161,6 +175,8 @@ Private Function StringToUTF8Bytes(ByVal str As String) As Variant
     stream.WriteText str
     stream.Position = 0
     stream.Type = 1 ' adTypeBinary
+    ' Skip BOM if present (EF BB BF)
+    If stream.Size >= 3 Then stream.Position = 3
     StringToUTF8Bytes = stream.Read
     stream.Close
 End Function

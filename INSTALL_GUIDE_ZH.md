@@ -5,7 +5,7 @@
 ## ⚠️ 重要安全提示
 
 1. **保护您的 API Key**：本项目的 `QwenTranslator.bas` 文件中包含您的 API Key。请勿将此文件发送给不信任的人员。
-2. **源码管理**：如果您使用 Git 管理此项目，建议将包含 API Key 的文件列入 `.gitignore` 或使用环境变量（虽然 VBA 处理环境变量较复杂，建议直接小心保存文件）。
+2. **源码管理**：如果您使用 Git 管理此项目，建议将包含 API Key 的文件列入 `.gitignore` 或使用私有仓库。
 
 ## 第一步：启用“开发工具”选项卡
 
@@ -25,8 +25,9 @@
 
 1. 在 VBA 编辑器菜单栏，点击 **工具 -> 引用**。
 2. 在弹出的列表中，找到并勾选以下两项：
-   - **Microsoft Scripting Runtime** (必须，用于 Dictionary 对象)
+   - **Microsoft Scripting Runtime** (必须，用于 Dictionary 对象和翻译缓存)
    - **Microsoft WinHTTP Services, version 5.1** (必须，用于网络请求)
+   - **Microsoft ActiveX Data Objects 2.8 Library** (推荐，支持 ADODB.Stream 编码转换)
 3. 点击确定。
 
 ## 第四步：保存为加载宏 (可选但推荐)
@@ -39,9 +40,9 @@
 
 ## 第五步：使用方法
 
-1. 选中要翻译的单元格（支持多选）。
-2. **右键点击** 选中的单元格。
-3. 点击 **Qwen 翻译**。
+1. **批量翻译**：选中单元格后，右键点击并选择 **Qwen 翻译**。
+2. **公式翻译**：在单元格中直接使用 `=QWEN_TRANSLATE(A1)`。
+3. **管理缓存**：右键菜单中提供了 **清空翻译缓存** 选项，用于重置同一会话内的翻译记录。
 
 ---
 

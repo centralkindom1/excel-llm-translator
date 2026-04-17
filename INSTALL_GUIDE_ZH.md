@@ -29,6 +29,9 @@
    - **Microsoft WinHTTP Services, version 5.1** (必须，用于网络请求)
 3. 点击确定。
 
+### 特别提示 (Office 2007)
+由于 Office 2007 的环境限制，建议确保您的系统中已安装并启用了 **Microsoft ActiveX Data Objects 2.8 Library** (用于处理 UTF-8 编码)。
+
 ## 第四步：保存为加载宏 (可选但推荐)
 
 如果您希望在所有 Excel 文件中都能使用此功能：

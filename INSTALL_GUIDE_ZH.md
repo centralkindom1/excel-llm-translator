@@ -27,6 +27,7 @@
 2. 在弹出的列表中，找到并勾选以下两项：
    - **Microsoft Scripting Runtime** (必须，用于 Dictionary 对象)
    - **Microsoft WinHTTP Services, version 5.1** (必须，用于网络请求)
+   - **Microsoft ActiveX Data Objects 2.8 Library** (建议，用于 ADODB.Stream 编码处理)
 3. 点击确定。
 
 ## 第四步：保存为加载宏 (可选但推荐)
@@ -39,9 +40,9 @@
 
 ## 第五步：使用方法
 
-1. 选中要翻译的单元格（支持多选）。
-2. **右键点击** 选中的单元格。
-3. 点击 **Qwen 翻译**。
+1. **右键翻译**：选中单元格后右键点击，选择 **Qwen 翻译**。
+2. **公式翻译**：直接在单元格中使用 `=QWEN_TRANSLATE(A1)`。
+3. **管理缓存**：如果翻译结果有误或需要刷新，右键选择 **清空翻译缓存**。
 
 ---
 

@@ -1,11 +1,11 @@
 # Excel Qwen 翻译插件安装指南 (Office 2007)
 
-本指南将指导您如何将翻译插件手动导入到 Excel 2007 中并保存为加载宏 (.xlam)，以便永久使用。
+本指南将指导您如何将翻译插件手动导入到 Excel 2007 中并保存为加载宏 (.xlam)，以便在所有 Excel 文件中永久使用。
 
 ## ⚠️ 重要安全提示
 
-1. **保护您的 API Key**：本项目的 `QwenTranslator.bas` 文件中包含您的 API Key。请勿将此文件发送给不信任的人员。
-2. **源码管理**：如果您使用 Git 管理此项目，建议将包含 API Key 的文件列入 `.gitignore` 或使用环境变量（虽然 VBA 处理环境变量较复杂，建议直接小心保存文件）。
+1. **保护您的 API Key**：本项目文件 `QwenTranslator.bas` 中包含您的 API Key。请勿将此文件发送给不信任的人员。
+2. **源码管理**：如果您使用 Git 管理此项目，强烈建议设为私有仓库。
 
 ## 第一步：启用“开发工具”选项卡
 
@@ -15,39 +15,51 @@
 4. 在“常用”选项中，勾选 **“在功能区显示‘开发工具’选项卡”**。
 5. 点击确定。
 
-## 第二步：导入代码文件
+## 第二步：设置必要的环境（推荐）
 
+本项目代码使用了**后期绑定 (Late Binding)**，理论上不需要勾选引用即可运行。但为了在某些环境下获得更好的稳定性和性能，建议手动启用以下引用：
 1. 在“开发工具”选项卡中，点击 **Visual Basic** (或按 `Alt + F11`)。
-2. 在 VBA 编辑器左侧项目资源管理器中，右键点击您的工作簿，选择 **导入文件**。
-3. 分别选择本项目中的 `JsonConverter.bas` 和 `QwenTranslator.bas` 进行导入。
+2. 在 VBA 编辑器菜单栏，点击 **工具 -> 引用**。
+3. 在弹出的列表中，找到并勾选以下两项：
+   - **Microsoft Scripting Runtime** (用于处理 Dictionary 缓存)
+   - **Microsoft ActiveX Data Objects 2.8 Library** (用于处理 UTF-8 编码)
+4. 点击确定。
 
-## 第三步：设置必要的引用
+## 第三步：导入代码文件
 
-1. 在 VBA 编辑器菜单栏，点击 **工具 -> 引用**。
-2. 在弹出的列表中，找到并勾选以下两项：
-   - **Microsoft Scripting Runtime** (必须，用于 Dictionary 对象)
-   - **Microsoft WinHTTP Services, version 5.1** (必须，用于网络请求)
-3. 点击确定。
+1. 在 VBA 编辑器左侧“项目资源管理器”中，右键点击您的工作簿（例如 `VBAProject (Book1)`），选择 **导入文件**。
+2. 依次选择本项目中的以下两个文件进行导入：
+   - `JsonConverter.bas`
+   - `QwenTranslator.bas`
 
-## 第四步：保存为加载宏 (可选但推荐)
+## 第四步：初始化界面 (重要)
 
-如果您希望在所有 Excel 文件中都能使用此功能：
+由于是手动导入，右键菜单可能不会立即显示。您可以选择：
+- **方案 A (简单)**：保存文件并重新打开 Excel。
+- **方案 B (立即生效)**：在 VBA 编辑器中，点击 `QwenTranslator` 模块，点击 `AddToContextMenu` 子程序内部，然后按 **F5** 键运行。
+
+## 第五步：保存为加载宏 (推荐)
+
+如果您希望在所有 Excel 文件中都能随时使用翻译功能：
 1. 回到 Excel 主界面。
 2. 点击 **Office 按钮 -> 另存为 -> 其他格式**。
-3. 选择 **Excel 加载宏 (*.xlam)**，命名为 `QwenTranslator.xlam` 并保存。
-4. 进入 **Excel 选项 -> 加载项 -> 管理: Excel加载项 -> 转到**，勾选 `QwenTranslator`。
+3. 在“保存类型”下拉列表中选择 **Excel 加载宏 (*.xlam)**。
+4. 命名为 `QwenTranslator.xlam` 并点击保存。
+5. 再次点击 **Office 按钮 -> Excel 选项 -> 加载项**。
+6. 在底部的“管理”下拉框选择 **Excel 加载项**，点击 **转到**。
+7. 在列表中勾选 `QwenTranslator` 并点击确定。
 
-## 第五步：使用方法
+## 第六步：开始使用
 
-1. 选中要翻译的单元格（支持多选）。
-2. **右键点击** 选中的单元格。
-3. 点击 **Qwen 翻译**。
+1. 选中要翻译的单元格。
+2. **右键点击**，选择 **Qwen 翻译**。
+3. 或者在单元格中直接输入公式：`=QWEN_TRANSLATE(A1)`。
 
 ---
 
 ## 进阶修改
 
-如果您需要更改 API Key 或模型：
+如果您以后需要更换 API Key 或模型：
 1. 按 `Alt + F11` 打开 VBA 编辑器。
-2. 双击 `QwenTranslator` 模块。
-3. 修改顶部的 `API_KEY` 或 `MODEL_NAME` 常量。
+2. 在左侧双击 `QwenTranslator` 模块。
+3. 修改代码顶部的 `API_KEY`、`BASE_URL` 或 `MODEL_NAME` 常量。

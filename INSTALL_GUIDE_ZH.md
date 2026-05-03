@@ -23,10 +23,12 @@
 
 ## 第三步：设置必要的引用
 
-1. 在 VBA 编辑器菜单栏，点击 **工具 -> 引用**。
-2. 在弹出的列表中，找到并勾选以下两项：
-   - **Microsoft Scripting Runtime** (必须，用于 Dictionary 对象)
-   - **Microsoft WinHTTP Services, version 5.1** (必须，用于网络请求)
+为了确保插件正常运行，需要启用一些系统库支持：
+1. 在 VBA 编辑器菜单栏，点击 **工具 -> 引用 (References)**。
+2. 在弹出的列表中，找到并勾选以下项（版本号可能略有不同）：
+   - **Microsoft Scripting Runtime** (用于 Dictionary 缓存支持)
+   - **Microsoft WinHTTP Services, version 5.1** (用于连接 Qwen API)
+   - **Microsoft ActiveX Data Objects 2.8 Library** (或者 6.1，用于 UTF-8 编码转换)
 3. 点击确定。
 
 ## 第四步：保存为加载宏 (可选但推荐)

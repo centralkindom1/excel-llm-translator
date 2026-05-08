@@ -24,9 +24,10 @@
 ## 第三步：设置必要的引用
 
 1. 在 VBA 编辑器菜单栏，点击 **工具 -> 引用**。
-2. 在弹出的列表中，找到并勾选以下两项：
-   - **Microsoft Scripting Runtime** (必须，用于 Dictionary 对象)
-   - **Microsoft WinHTTP Services, version 5.1** (必须，用于网络请求)
+3. 在弹出的列表中，找到并勾选以下两项（推荐使用 2.8 及以上版本）：
+   - **Microsoft Scripting Runtime** (用于 Dictionary 对象，如不勾选，代码会自动尝试后期绑定)
+   - **Microsoft WinHTTP Services, version 5.1** (用于网络请求)
+   - **Microsoft ActiveX Data Objects 2.8 Library** (用于 ADODB.Stream 处理 UTF-8 编码)
 3. 点击确定。
 
 ## 第四步：保存为加载宏 (可选但推荐)

@@ -22,9 +22,7 @@ Public Function ParseJson(ByVal json_String As String) As Object
         Case "{"
             Set ParseJson = json_ParseObject
         Case "["
-            ' In this specific plugin, we expect an object from Qwen
-            ' But we'll handle arrays just in case
-            Err.Raise 10001, "JsonConverter", "Expected JSON object at start"
+            Set ParseJson = json_ParseArray
         Case Else
             Err.Raise 10001, "JsonConverter", "Invalid JSON"
     End Select

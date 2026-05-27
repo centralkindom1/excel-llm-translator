@@ -1,11 +1,6 @@
 # Excel Qwen 翻译插件安装指南 (Office 2007)
 
-本指南将指导您如何将翻译插件手动导入到 Excel 2007 中并保存为加载宏 (.xlam)，以便永久使用。
-
-## ⚠️ 重要安全提示
-
-1. **保护您的 API Key**：本项目的 `QwenTranslator.bas` 文件中包含您的 API Key。请勿将此文件发送给不信任的人员。
-2. **源码管理**：如果您使用 Git 管理此项目，建议将包含 API Key 的文件列入 `.gitignore` 或使用环境变量（虽然 VBA 处理环境变量较复杂，建议直接小心保存文件）。
+本指南将指导您如何将翻译插件手动导入到 Excel 2007 中。
 
 ## 第一步：启用“开发工具”选项卡
 
@@ -25,29 +20,25 @@
 
 1. 在 VBA 编辑器菜单栏，点击 **工具 -> 引用**。
 2. 在弹出的列表中，找到并勾选以下两项：
-   - **Microsoft Scripting Runtime** (必须，用于 Dictionary 对象)
+   - **Microsoft Scripting Runtime** (必须，用于 Dictionary 对象和缓存)
    - **Microsoft WinHTTP Services, version 5.1** (必须，用于网络请求)
+   - **Microsoft ActiveX Data Objects 2.8 Library** (可选但推荐，用于 UTF-8 处理)
 3. 点击确定。
 
-## 第四步：保存为加载宏 (可选但推荐)
+## 第四步：使用方法
 
-如果您希望在所有 Excel 文件中都能使用此功能：
-1. 回到 Excel 主界面。
-2. 点击 **Office 按钮 -> 另存为 -> 其他格式**。
-3. 选择 **Excel 加载宏 (*.xlam)**，命名为 `QwenTranslator.xlam` 并保存。
-4. 进入 **Excel 选项 -> 加载项 -> 管理: Excel加载项 -> 转到**，勾选 `QwenTranslator`。
-
-## 第五步：使用方法
-
-1. 选中要翻译的单元格（支持多选）。
-2. **右键点击** 选中的单元格。
+### 方法 A：通过右键菜单 (推荐用于批量翻译)
+1. 选中要翻译的一个或多个单元格。
+2. **右键点击** 选中的区域。
 3. 点击 **Qwen 翻译**。
+4. 如果需要重新翻译已缓存的内容，可以先点击 **清空翻译缓存**。
 
----
+### 方法 B：通过公式 (推荐用于动态翻译)
+1. 在目标单元格输入公式：`=QWEN_TRANSLATE(A1)`。
+2. 该函数会自动识别 A1 单元格的语言并进行翻译。
 
-## 进阶修改
+## 常见问题处理
 
-如果您需要更改 API Key 或模型：
-1. 按 `Alt + F11` 打开 VBA 编辑器。
-2. 双击 `QwenTranslator` 模块。
-3. 修改顶部的 `API_KEY` 或 `MODEL_NAME` 常量。
+- **API Key 未设置**：按 `Alt + F11` 打开代码，在 `QwenTranslator` 模块顶部找到 `API_KEY` 常量并填入您的 Key。
+- **右键菜单没出现**：请尝试重新打开 Excel，或者手动在 VBA 立即窗口 (Ctrl+G) 输入 `AddToContextMenu` 并回车。
+- **翻译卡顿**：由于 Office 2007 是单线程运行，执行网络请求时 Excel 会暂时无法操作，请耐心等待直到状态栏显示完成。

@@ -27,6 +27,7 @@
 2. 在弹出的列表中，找到并勾选以下两项：
    - **Microsoft Scripting Runtime** (必须，用于 Dictionary 对象)
    - **Microsoft WinHTTP Services, version 5.1** (必须，用于网络请求)
+   - **Microsoft ActiveX Data Objects 2.8 Library** (推荐，用于 UTF-8 编码支持)
 3. 点击确定。
 
 ## 第四步：保存为加载宏 (可选但推荐)
@@ -39,9 +40,9 @@
 
 ## 第五步：使用方法
 
-1. 选中要翻译的单元格（支持多选）。
-2. **右键点击** 选中的单元格。
-3. 点击 **Qwen 翻译**。
+1. **批量翻译**：选中单元格 -> 右键 -> **Qwen 翻译**。
+2. **公式翻译**：在单元格中输入 `=QWEN_TRANSLATE(A1)`。
+3. **清除缓存**：右键 -> **清空翻译缓存**。
 
 ---
 

@@ -21,12 +21,15 @@
 2. 在 VBA 编辑器左侧项目资源管理器中，右键点击您的工作簿，选择 **导入文件**。
 3. 分别选择本项目中的 `JsonConverter.bas` 和 `QwenTranslator.bas` 进行导入。
 
-## 第三步：设置必要的引用
+## 第三步：设置必要的引用 (重要)
+
+虽然本插件已尽可能使用“后期绑定 (Late Binding)”以提高兼容性，但建议启用以下引用以获得最佳性能和稳定性：
 
 1. 在 VBA 编辑器菜单栏，点击 **工具 -> 引用**。
-2. 在弹出的列表中，找到并勾选以下两项：
-   - **Microsoft Scripting Runtime** (必须，用于 Dictionary 对象)
-   - **Microsoft WinHTTP Services, version 5.1** (必须，用于网络请求)
+2. 在弹出的列表中，找到并勾选以下项（如果存在）：
+   - **Microsoft Scripting Runtime** (推荐，用于处理数据结构)
+   - **Microsoft WinHTTP Services, version 5.1** (推荐，用于网络通信)
+   - **Microsoft ActiveX Data Objects 2.8 Library** (推荐，用于 UTF-8 编码处理)
 3. 点击确定。
 
 ## 第四步：保存为加载宏 (可选但推荐)
@@ -39,9 +42,9 @@
 
 ## 第五步：使用方法
 
-1. 选中要翻译的单元格（支持多选）。
-2. **右键点击** 选中的单元格。
-3. 点击 **Qwen 翻译**。
+1. **右键菜单翻译**：选中单元格后，右键选择“Qwen 翻译”。
+2. **单元格公式翻译**：在单元格中输入 `=QWEN_TRANSLATE(A1)`。
+3. **缓存管理**：如果需要重新请求翻译而不使用缓存，请点击右键菜单中的“清空翻译缓存”。
 
 ---
 

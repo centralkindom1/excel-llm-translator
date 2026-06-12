@@ -5,7 +5,7 @@
 ## ⚠️ 重要安全提示
 
 1. **保护您的 API Key**：本项目的 `QwenTranslator.bas` 文件中包含您的 API Key。请勿将此文件发送给不信任的人员。
-2. **源码管理**：如果您使用 Git 管理此项目，建议将包含 API Key 的文件列入 `.gitignore` 或使用环境变量（虽然 VBA 处理环境变量较复杂，建议直接小心保存文件）。
+2. **源码管理**：本项目已预设 API Key。若要修改，请在导入后进入 VBA 编辑器修改常量。
 
 ## 第一步：启用“开发工具”选项卡
 
@@ -21,27 +21,28 @@
 2. 在 VBA 编辑器左侧项目资源管理器中，右键点击您的工作簿，选择 **导入文件**。
 3. 分别选择本项目中的 `JsonConverter.bas` 和 `QwenTranslator.bas` 进行导入。
 
-## 第三步：设置必要的引用
+## 第三步：设置必要的引用 (推荐)
 
+虽然插件使用了迟绑定 (Late Binding) 技术以提高兼容性，但为了最佳性能，建议启用以下引用：
 1. 在 VBA 编辑器菜单栏，点击 **工具 -> 引用**。
-2. 在弹出的列表中，找到并勾选以下两项：
-   - **Microsoft Scripting Runtime** (必须，用于 Dictionary 对象)
-   - **Microsoft WinHTTP Services, version 5.1** (必须，用于网络请求)
+2. 在弹出的列表中，找到并勾选：
+   - **Microsoft Scripting Runtime** (用于 Dictionary 对象)
+   - **Microsoft ActiveX Data Objects 2.8 Library** (或更高版本，用于 UTF-8 处理)
 3. 点击确定。
 
-## 第四步：保存为加载宏 (可选但推荐)
+## 第四步：启用插件
+
+1. 导入完成后，在 VBA 编辑器中找到 `QwenTranslator` 模块。
+2. 点击其中的 `AddToContextMenu` 过程并按 **F5** 运行，或者重新打开 Excel 即可看到右键菜单。
+   - **注意**：如果重新打开 Excel 后没有看到右键菜单，请手动运行一次 `AddToContextMenu`。
+
+## 第五步：保存为加载宏 (可选但推荐)
 
 如果您希望在所有 Excel 文件中都能使用此功能：
 1. 回到 Excel 主界面。
 2. 点击 **Office 按钮 -> 另存为 -> 其他格式**。
 3. 选择 **Excel 加载宏 (*.xlam)**，命名为 `QwenTranslator.xlam` 并保存。
 4. 进入 **Excel 选项 -> 加载项 -> 管理: Excel加载项 -> 转到**，勾选 `QwenTranslator`。
-
-## 第五步：使用方法
-
-1. 选中要翻译的单元格（支持多选）。
-2. **右键点击** 选中的单元格。
-3. 点击 **Qwen 翻译**。
 
 ---
 

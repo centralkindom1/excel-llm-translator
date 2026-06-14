@@ -22,11 +22,9 @@ Public Function ParseJson(ByVal json_String As String) As Object
         Case "{"
             Set ParseJson = json_ParseObject
         Case "["
-            ' In this specific plugin, we expect an object from Qwen
-            ' But we'll handle arrays just in case
-            Err.Raise 10001, "JsonConverter", "Expected JSON object at start"
+            Set ParseJson = json_ParseArray
         Case Else
-            Err.Raise 10001, "JsonConverter", "Invalid JSON"
+            Err.Raise 10001, "JsonConverter", "Invalid JSON at index " & json_Index
     End Select
 End Function
 
@@ -51,7 +49,7 @@ Private Function json_ParseObject() As Object
         If Mid(json_Buffer, json_Index, 1) = ":" Then
             json_Index = json_Index + 1
         Else
-            Err.Raise 10001, "JsonConverter", "Expected ':'"
+            Err.Raise 10001, "JsonConverter", "Expected ':' at index " & json_Index
         End If
 
         json_SkipWhitespace
@@ -71,7 +69,7 @@ Private Function json_ParseObject() As Object
             Case ","
                 json_Index = json_Index + 1
             Case Else
-                Err.Raise 10001, "JsonConverter", "Expected ',' or '}'"
+                Err.Raise 10001, "JsonConverter", "Expected ',' or '}' at index " & json_Index
         End Select
     Loop
 End Function
@@ -100,7 +98,7 @@ Private Function json_ParseArray() As Collection
             Case ","
                 json_Index = json_Index + 1
             Case Else
-                Err.Raise 10001, "JsonConverter", "Expected ',' or ']'"
+                Err.Raise 10001, "JsonConverter", "Expected ',' or ']' at index " & json_Index
         End Select
     Loop
 End Function
@@ -133,7 +131,7 @@ Private Function json_ParseValue() As Variant
             If Mid(json_Buffer, json_Index, 1) = "-" Or IsNumeric(Mid(json_Buffer, json_Index, 1)) Then
                 json_ParseValue = json_ParseNumber
             Else
-                Err.Raise 10001, "JsonConverter", "Unexpected character: " & Mid(json_Buffer, json_Index, 1)
+                Err.Raise 10001, "JsonConverter", "Unexpected character '" & Mid(json_Buffer, json_Index, 1) & "' at index " & json_Index
             End If
     End Select
 End Function

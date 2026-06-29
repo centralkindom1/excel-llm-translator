@@ -18,16 +18,15 @@ Public Function ParseJson(ByVal json_String As String) As Object
     json_BufferLength = Len(json_Buffer)
 
     json_SkipWhitespace
-    Select Case Mid(json_Buffer, json_Index, 1)
-        Case "{"
-            Set ParseJson = json_ParseObject
-        Case "["
-            ' In this specific plugin, we expect an object from Qwen
-            ' But we'll handle arrays just in case
-            Err.Raise 10001, "JsonConverter", "Expected JSON object at start"
-        Case Else
-            Err.Raise 10001, "JsonConverter", "Invalid JSON"
-    End Select
+
+    Dim json_Value As Variant
+    json_Value = json_ParseValue
+
+    If IsObject(json_Value) Then
+        Set ParseJson = json_Value
+    Else
+        Err.Raise 10001, "JsonConverter", json_BuildError("Expected JSON object or array at root")
+    End If
 End Function
 
 Private Function json_ParseObject() As Object
@@ -51,17 +50,13 @@ Private Function json_ParseObject() As Object
         If Mid(json_Buffer, json_Index, 1) = ":" Then
             json_Index = json_Index + 1
         Else
-            Err.Raise 10001, "JsonConverter", "Expected ':'"
+            Err.Raise 10001, "JsonConverter", json_BuildError("Expected ':'")
         End If
 
         json_SkipWhitespace
         json_Value = json_ParseValue
 
-        If IsObject(json_Value) Then
-            Set json_ParseObject.Item(json_Key) = json_Value
-        Else
-            json_ParseObject.Item(json_Key) = json_Value
-        End If
+        json_SetDest json_ParseObject.Item(json_Key), json_Value
 
         json_SkipWhitespace
         Select Case Mid(json_Buffer, json_Index, 1)
@@ -71,10 +66,18 @@ Private Function json_ParseObject() As Object
             Case ","
                 json_Index = json_Index + 1
             Case Else
-                Err.Raise 10001, "JsonConverter", "Expected ',' or '}'"
+                Err.Raise 10001, "JsonConverter", json_BuildError("Expected ',' or '}'")
         End Select
     Loop
 End Function
+
+Private Sub json_SetDest(ByRef Dest As Variant, ByVal Value As Variant)
+    If IsObject(Value) Then
+        Set Dest = Value
+    Else
+        Dest = Value
+    End If
+End Sub
 
 Private Function json_ParseArray() As Collection
     Dim json_Value As Variant
@@ -100,42 +103,44 @@ Private Function json_ParseArray() As Collection
             Case ","
                 json_Index = json_Index + 1
             Case Else
-                Err.Raise 10001, "JsonConverter", "Expected ',' or ']'"
+                Err.Raise 10001, "JsonConverter", json_BuildError("Expected ',' or ']'")
         End Select
     Loop
 End Function
 
 Private Function json_ParseValue() As Variant
+    Dim json_Value As Variant
     json_SkipWhitespace
     Select Case Mid(json_Buffer, json_Index, 1)
         Case "{"
-            Set json_ParseValue = json_ParseObject
+            Set json_Value = json_ParseObject
         Case "["
-            Set json_ParseValue = json_ParseArray
+            Set json_Value = json_ParseArray
         Case """"
-            json_ParseValue = json_ParseString
+            json_Value = json_ParseString
         Case "t"
             If Mid(json_Buffer, json_Index, 4) = "true" Then
-                json_ParseValue = True
+                json_Value = True
                 json_Index = json_Index + 4
             End If
         Case "f"
             If Mid(json_Buffer, json_Index, 5) = "false" Then
-                json_ParseValue = False
+                json_Value = False
                 json_Index = json_Index + 5
             End If
         Case "n"
             If Mid(json_Buffer, json_Index, 4) = "null" Then
-                json_ParseValue = Null
+                json_Value = Null
                 json_Index = json_Index + 4
             End If
         Case Else
             If Mid(json_Buffer, json_Index, 1) = "-" Or IsNumeric(Mid(json_Buffer, json_Index, 1)) Then
-                json_ParseValue = json_ParseNumber
+                json_Value = json_ParseNumber
             Else
-                Err.Raise 10001, "JsonConverter", "Unexpected character: " & Mid(json_Buffer, json_Index, 1)
+                Err.Raise 10001, "JsonConverter", json_BuildError("Unexpected character: " & Mid(json_Buffer, json_Index, 1))
             End If
     End Select
+    json_SetDest json_ParseValue, json_Value
 End Function
 
 Private Function json_ParseString() As String
@@ -154,11 +159,11 @@ Private Function json_ParseString() As String
             Select Case Mid(json_Buffer, json_Index, 1)
                 Case """", "\", "/"
                     res = res & Mid(json_Buffer, json_Index, 1)
-                Case "b": res = res & vbBack
-                Case "f": res = res & vbFormFeed
-                Case "n": res = res & vbLf
-                Case "r": res = res & vbCr
-                Case "t": res = res & vbTab
+                Case "b": res = res & Chr(8)
+                Case "f": res = res & Chr(12)
+                Case "n": res = res & Chr(10)
+                Case "r": res = res & Chr(13)
+                Case "t": res = res & Chr(9)
                 Case "u"
                     res = res & ChrW(Val("&H" & Mid(json_Buffer, json_Index + 1, 4)))
                     json_Index = json_Index + 4
@@ -185,10 +190,14 @@ Private Function json_ParseNumber() As Variant
     json_ParseNumber = Val(res)
 End Function
 
+Private Function json_BuildError(ByVal Message As String) As String
+    json_BuildError = Message & " at index " & json_Index & ": " & Mid(json_Buffer, IIf(json_Index > 10, json_Index - 10, 1), 20)
+End Function
+
 Private Sub json_SkipWhitespace()
     Do While json_Index <= json_BufferLength
         Select Case Mid(json_Buffer, json_Index, 1)
-            Case " ", vbTab, vbCr, vbLf
+            Case " ", Chr(9), Chr(13), Chr(10)
                 json_Index = json_Index + 1
             Case Else
                 Exit Sub
